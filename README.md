@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" width="96" alt="">
+
 # Showroom
 
 Every Material 3 Expressive element for Android, live, in one app. It does nothing useful.
