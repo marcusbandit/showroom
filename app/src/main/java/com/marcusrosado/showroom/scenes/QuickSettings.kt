@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Sample
 import com.marcusrosado.showroom.scene
@@ -162,7 +164,11 @@ private fun Cell(tile: Tile, editing: Boolean, index: Int, modifier: Modifier, o
             AnimatedContent(tile.on, transitionSpec = { scaleIn(motion.fastSpatialSpec()) + fadeIn() togetherWith fadeOut() }, label = "icon") {
                 Sym(if (it) tile.iconOn else tile.icon, Modifier.size(26.dp), tint = ink)
             }
-            if (tile.wide) Text(tile.name, color = ink, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // One line for one word, so a narrow tile makes it smaller and does not break it.
+            if (tile.wide) Text(
+                tile.name, color = ink, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = if (' ' in tile.name) 2 else 1,
+                autoSize = TextAutoSize.StepBased(9.sp, MaterialTheme.typography.titleSmallEmphasized.fontSize, 0.5.sp), overflow = TextOverflow.Ellipsis,
+            )
         }
         AnimatedVisibility(editing, Modifier.align(Alignment.CenterEnd), enter = scaleIn(motion.defaultSpatialSpec()), exit = scaleOut()) {
             Box(Modifier.size(width = 8.dp, height = 28.dp).clip(RoundedCornerShape(4.dp)).background(c.tertiary))
