@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -68,7 +70,7 @@ import androidx.compose.ui.unit.dp
 import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Sample
 import com.marcusrosado.showroom.element
-import com.marcusrosado.showroom.ui.MiniScreen
+import com.marcusrosado.showroom.ui.BackButton
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Stack
 import com.marcusrosado.showroom.ui.Sym
@@ -277,7 +279,7 @@ private val TextFields = element(
                 leadingIcon = { Sym(R.drawable.sym_call) },
                 inputTransformation = Digits.maxLength(10),
                 outputTransformation = OutputTransformation {
-                    if (length > 6) insert(6, " ")
+                    if (length > 7) insert(6, " ")
                     if (length > 3) insert(3, " ")
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -288,11 +290,12 @@ private val TextFields = element(
         Fields {
             TextField(
                 rememberTextFieldState(Sample.paragraph), Modifier.fillMaxWidth(), label = { Text(Sample.fields[5]) },
-                lineLimits = TextFieldLineLimits.MultiLine(3, 6),
+                // No upper limit: past one the field would scroll inside the page.
+                lineLimits = TextFieldLineLimits.MultiLine(3),
             )
             OutlinedTextField(
                 rememberTextFieldState(), Modifier.fillMaxWidth(), label = { Text(Sample.fields[5]) },
-                lineLimits = TextFieldLineLimits.MultiLine(2, 5), shape = OutlinedTextFieldDefaults.roundedShape,
+                lineLimits = TextFieldLineLimits.MultiLine(2), shape = OutlinedTextFieldDefaults.roundedShape,
             )
         }
     }
@@ -513,6 +516,7 @@ private fun Searching(
 private fun Inbox(modifier: Modifier = Modifier, top: Dp = 0.dp) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(top = top, bottom = 16.dp)) {
         items(Sample.mails + Sample.mails) { MailRow(it) }
+        item { Spacer(Modifier.navigationBarsPadding()) }
     }
 }
 
@@ -566,8 +570,8 @@ private val SearchBars = element(
         }
     },
 ) {
-    specimen("SearchBar", "SearchBarDefaults.InputField", bleed = true) {
-        MiniScreen(480.dp) {
+    screen("SearchBar", "SearchBarDefaults.InputField") {
+        Box(Modifier.fillMaxSize().imePadding()) {
             val query = rememberTextFieldState()
             var open by remember { mutableStateOf(false) }
             Inbox(top = 72.dp)
@@ -578,11 +582,11 @@ private val SearchBars = element(
                 onExpandedChange = { open = it },
                 modifier = Modifier.align(Alignment.TopCenter),
                 windowInsets = WindowInsets(0, 0, 0, 0),
-            ) { Hits(query.text.toString()) { query.setTextAndPlaceCursorAtEnd(it.title); open = false } }
+            ) { Hits(query.text.toString(), Modifier.navigationBarsPadding()) { query.setTextAndPlaceCursorAtEnd(it.title); open = false } }
         }
     }
-    specimen("DockedSearchBar", bleed = true) {
-        MiniScreen(480.dp) {
+    screen("DockedSearchBar") {
+        Box(Modifier.fillMaxSize().imePadding()) {
             val query = rememberTextFieldState()
             var open by remember { mutableStateOf(false) }
             Inbox(top = 72.dp)
@@ -594,42 +598,32 @@ private val SearchBars = element(
             ) { Hits(query.text.toString()) { query.setTextAndPlaceCursorAtEnd(it.title); open = false } }
         }
     }
-    specimen("TopSearchBar", "enterAlwaysSearchBarScrollBehavior", bleed = true) {
+    screen("TopSearchBar", "enterAlwaysSearchBarScrollBehavior") {
         val behavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
         val state = rememberSearchBarState()
         Searching(state) { field, results ->
-            MiniScreen {
-                Column(Modifier.nestedScroll(behavior.nestedScrollConnection)) {
-                    TopSearchBar(state, field, windowInsets = WindowInsets(0, 0, 0, 0), scrollBehavior = behavior)
-                    Inbox()
-                }
+            Column(Modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection)) {
+                TopSearchBar(state, field, windowInsets = WindowInsets(0, 0, 0, 0), scrollBehavior = behavior)
+                Inbox()
             }
             ExpandedFullScreenSearchBar(state, field) { results(Modifier.imePadding()) }
         }
     }
-    specimen("AppBarWithSearch", "appBarWithSearchColors", bleed = true) {
+    screen("AppBarWithSearch", "appBarWithSearchColors", ownBar = true) {
         val behavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
         val state = rememberContainedSearchBarState()
         val colors = SearchBarDefaults.appBarWithSearchColors(searchBarColors = SearchBarDefaults.containedColors(state))
         var who by remember { mutableIntStateOf(5) }
-        var starred by remember { mutableStateOf(false) }
         Searching(state, colors.searchBarColors) { field, results ->
-            MiniScreen {
-                Column(Modifier.nestedScroll(behavior.nestedScrollConnection)) {
-                    AppBarWithSearch(
-                        state, field,
-                        navigationIcon = {
-                            IconToggleButton(starred, { starred = it }) {
-                                Sym(if (starred) R.drawable.sym_star_fill else R.drawable.sym_star, description = Sample.filters[1])
-                            }
-                        },
-                        actions = { IconButton({ who++ }) { PersonPhoto(who, Modifier.size(32.dp).clip(CircleShape), 0.8f, "Account") } },
-                        colors = colors,
-                        windowInsets = WindowInsets(0, 0, 0, 0),
-                        scrollBehavior = behavior,
-                    )
-                    Inbox()
-                }
+            Column(Modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection)) {
+                AppBarWithSearch(
+                    state, field,
+                    navigationIcon = { BackButton() },
+                    actions = { IconButton({ who++ }) { PersonPhoto(who, Modifier.size(32.dp).clip(CircleShape), 0.8f, "Account") } },
+                    colors = colors,
+                    scrollBehavior = behavior,
+                )
+                Inbox()
             }
             ExpandedFullScreenContainedSearchBar(state, field, colors = colors.searchBarColors) { results(Modifier.imePadding()) }
         }

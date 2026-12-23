@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.zIndex
 import androidx.graphics.shapes.Cubic
 import androidx.graphics.shapes.Morph
@@ -87,6 +88,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -216,6 +218,29 @@ internal suspend fun Animatable<Float, *>.squash(low: Float = 0.7f) {
     animateTo(1f, spring(0.34f, 420f))
 }
 
+/**
+ * What a tap does to something that has to stay what it is: a whole turn and a squash. Every tap adds
+ * one more turn to where it is going, so quick taps wind it up and it still lands the way it was.
+ */
+@Stable
+private class Twirl {
+    private val spin = Animatable(0f)
+    private val squash = Animatable(1f)
+    private var goal = 0
+
+    /** Turns made so far, a whole number at rest. */
+    val turns: Float get() = spin.value
+
+    /** 1 at rest. A round shape shows the tap by this alone. */
+    val squeeze: Float get() = squash.value
+
+    fun play(scope: CoroutineScope, low: Float = 0.7f) {
+        goal++
+        scope.launch { spin.animateTo(goal.toFloat(), spring(0.65f, 160f, 0.0005f)) }
+        scope.launch { squash.squash(low) }
+    }
+}
+
 private class Named(val name: String, val shape: RoundedPolygon)
 
 private val Every: List<Named> by lazy {
@@ -263,9 +288,9 @@ private fun family(vararg names: String): List<Named> = names.map { n -> Every.f
 private val Cookies by lazy { family("Cookie4Sided", "Cookie6Sided", "Cookie7Sided", "Cookie9Sided", "Cookie12Sided") }
 private val Clovers by lazy { family("Clover4Leaf", "Clover8Leaf", "Flower", "Puffy", "PuffyDiamond") }
 private val Bursts by lazy { family("Sunny", "VerySunny", "Burst", "SoftBurst", "Boom", "SoftBoom") }
-private val Rounds by lazy { family("Circle", "Oval", "Pill", "SemiCircle", "Square", "Slanted", "Arch", "Fan") }
-private val Points by lazy { family("Triangle", "Diamond", "Pentagon", "Gem", "Arrow", "ClamShell") }
-private val Toys by lazy { family("Heart", "Ghostish", "Bun", "PixelCircle", "PixelTriangle") }
+private val Round by lazy { family("Circle", "Oval", "Pill", "SemiCircle", "Square", "Slanted", "Arch", "Fan") }
+private val Angular by lazy { family("Triangle", "Diamond", "Pentagon", "Gem", "Arrow", "ClamShell") }
+private val Other by lazy { family("Heart", "Ghostish", "Bun", "PixelCircle", "PixelTriangle") }
 
 /** Shapes that cut a face well and look far apart from each other. */
 private val Masks by lazy {
@@ -299,8 +324,8 @@ private fun wave(at: Float) = sin(at * 2f * PI.toFloat())
 
 @Composable
 private fun LiveShape(
-    from: List<Named>,
-    start: Int,
+    shape: Named,
+    i: Int,
     size: Dp,
     color: Color,
     habit: Habit = Habit.Still,
@@ -308,18 +333,13 @@ private fun LiveShape(
     named: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
-    var i by remember { mutableIntStateOf(start) }
-    val trail = remember { ShapeTrail(from[start].shape) }
-    val squash = remember { Animatable(1f) }
-    val lean = start * 0.17f
-    val next = {
-        i = (i + 1) % from.size
-        scope.launch { trail.go(from[i].shape) }
-        scope.launch { squash.squash() }
-        Unit
-    }
+    val trail = remember { ShapeTrail(shape.shape) }
+    val twirl = remember { Twirl() }
+    val lean = i * 0.17f
+    // Gears side by side turn against each other, and a tap pushes each the way it was going.
+    val way = if (habit == Habit.Gear && i % 2 == 1) -360f else 360f
     Column(
-        Modifier.width(if (named) 88.dp else size).quietClick(next).padding(vertical = if (named) 4.dp else 0.dp),
+        Modifier.width(if (named) 88.dp else size).quietClick { twirl.play(scope) }.padding(vertical = if (named) 4.dp else 0.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally,
     ) {
         Box(
@@ -327,8 +347,8 @@ private fun LiveShape(
                 .graphicsLayer {
                     val t = round?.value ?: 0f
                     val w = wave(t * 4 + lean)
-                    scaleX = 2f - squash.value
-                    scaleY = squash.value
+                    scaleX = 2f - twirl.squeeze
+                    scaleY = twirl.squeeze
                     if (habit == Habit.Pulse) {
                         scaleX *= 1f + w * 0.07f
                         scaleY *= 1f + w * 0.07f
@@ -342,15 +362,15 @@ private fun LiveShape(
                 }
                 .ink(trail, color, scale = { 0.94f }) {
                     val t = round?.value ?: 0f
-                    trail.steps * 360f + when (habit) {
-                        Habit.Gear -> t * if (start % 2 == 0) 360f else -360f
+                    twirl.turns * way + when (habit) {
+                        Habit.Gear -> t * way
                         Habit.Sway -> wave(t * 3 + lean) * 16f
                         Habit.Pulse -> t * 360f
                         else -> 0f
                     }
                 },
         )
-        if (named) Tag(from[i].name)
+        if (named) Tag(shape.name)
     }
 }
 
@@ -358,7 +378,7 @@ private fun LiveShape(
 private fun Family(shapes: List<Named>, habit: Habit) {
     val round = rememberRound(16_000)
     Flow(gap = 10.dp) {
-        shapes.indices.forEach { i -> LiveShape(shapes, i, 84.dp, ink(i), habit, round) }
+        shapes.forEachIndexed { i, shape -> LiveShape(shape, i, 84.dp, ink(i), habit, round) }
     }
 }
 
@@ -388,7 +408,7 @@ private val ShapeLibrary = element(
 ) {
     specimen("MaterialShapes") {
         Flow(gap = 8.dp) {
-            Every.indices.forEach { i -> LiveShape(Every, i, 68.dp, ink(i), named = true) }
+            Every.forEachIndexed { i, shape -> LiveShape(shape, i, 68.dp, ink(i), named = true) }
         }
     }
     specimen("Cookies", "Cookie4Sided", "Cookie6Sided", "Cookie7Sided", "Cookie9Sided", "Cookie12Sided") {
@@ -396,27 +416,22 @@ private val ShapeLibrary = element(
     }
     specimen("Clovers", "Clover4Leaf", "Clover8Leaf", "Flower", "Puffy", "PuffyDiamond") { Family(Clovers, Habit.Sway) }
     specimen("Bursts", "Sunny", "VerySunny", "Burst", "SoftBurst", "Boom", "SoftBoom") { Family(Bursts, Habit.Pulse) }
-    specimen("Rounds", "Circle", "Oval", "Pill", "SemiCircle", "Square", "Slanted", "Arch", "Fan") { Family(Rounds, Habit.Sway) }
-    specimen("Points", "Triangle", "Diamond", "Pentagon", "Gem", "Arrow", "ClamShell") { Family(Points, Habit.Sway) }
-    specimen("Toys", "Heart", "Ghostish", "Bun", "PixelCircle", "PixelTriangle") { Family(Toys, Habit.Hop) }
+    specimen("Round", "Circle", "Oval", "Pill", "SemiCircle", "Square", "Slanted", "Arch", "Fan") { Family(Round, Habit.Sway) }
+    specimen("Angular", "Triangle", "Diamond", "Pentagon", "Gem", "Arrow", "ClamShell") { Family(Angular, Habit.Sway) }
+    specimen("Other", "Heart", "Ghostish", "Bun", "PixelCircle", "PixelTriangle") { Family(Other, Habit.Hop) }
 }
 
 @Composable
-private fun MaskedPhoto(person: Int, start: Int, modifier: Modifier, zoom: Float = 0.6f, turn: () -> Float = { 0f }) {
+private fun MaskedPhoto(person: Int, mask: Int, modifier: Modifier, zoom: Float = 0.6f, turn: () -> Float = { 0f }) {
     val scope = rememberCoroutineScope()
-    var i by remember { mutableIntStateOf(start) }
-    val trail = remember { ShapeTrail(Masks[start.mod(Masks.size)].shape) }
-    val squash = remember { Animatable(1f) }
+    val trail = remember { ShapeTrail(Masks[mask].shape) }
+    val twirl = remember { Twirl() }
     PersonPhoto(
         person,
         modifier
-            .quietClick {
-                i++
-                scope.launch { trail.go(Masks[i.mod(Masks.size)].shape) }
-                scope.launch { squash.squash(0.82f) }
-            }
-            .graphicsLayer { scaleX = squash.value; scaleY = squash.value }
-            .cut(trail, turn = turn),
+            .quietClick { twirl.play(scope, 0.82f) }
+            .graphicsLayer { scaleX = twirl.squeeze; scaleY = twirl.squeeze }
+            .cut(trail) { turn() + twirl.turns * 360f },
         zoom = zoom,
         contentDescription = Sample.people[person.mod(Sample.people.size)].name,
     )
@@ -574,17 +589,27 @@ private fun CornerDial() {
     }
 }
 
-/** Four corners of their own. A tap hands each corner's size to the next one round. */
+/** Four corners of their own. A tap sends each corner's size all the way round and back to where it was. */
 @Composable
 private fun UnevenBlock(sizes: List<Dp>, color: Color, cut: Boolean = false, content: @Composable BoxScope.() -> Unit = {}) {
-    var shift by remember { mutableIntStateOf(0) }
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
-    val now = List(4) { i ->
-        animateDpAsState(sizes[(i - shift).mod(4)], spec, label = "corner").value.coerceAtLeast(0.dp)
-    }
-    val shape = if (cut) CutCornerShape(now[0], now[1], now[2], now[3]) else RoundedCornerShape(now[0], now[1], now[2], now[3])
+    val scope = rememberCoroutineScope()
+    val twirl = remember { Twirl() }
     Box(
-        Modifier.size(120.dp, 96.dp).clip(shape).background(color).clickable { shift++ },
+        Modifier.size(120.dp, 96.dp)
+            .graphicsLayer {
+                scaleX = twirl.squeeze
+                scaleY = twirl.squeeze
+                val gone = twirl.turns * 4
+                val whole = floor(gone)
+                fun corner(i: Int): Dp {
+                    val from = i - whole.toInt()
+                    return lerp(sizes[from.mod(4)], sizes[(from - 1).mod(4)], gone - whole)
+                }
+                shape = if (cut) CutCornerShape(corner(0), corner(1), corner(2), corner(3))
+                else RoundedCornerShape(corner(0), corner(1), corner(2), corner(3))
+                clip = true
+            }
+            .background(color).clickable { twirl.play(scope, 0.88f) },
         Alignment.Center, content = content,
     )
 }
@@ -972,7 +997,13 @@ private fun ShapeField(columns: Int, rows: Int, modifier: Modifier, touch: () ->
                     val dy = top + h / 2 - finger.value.y
                     val far = hypot(dx, dy).coerceAtLeast(1f)
                     val push = s * (1f - s.coerceIn(0f, 1f)) * w * 0.9f
-                    translate(left + dx / far * push, top + dy / far * push) {
+                    // A dot the finger is far from is a plain circle, which costs next to nothing to draw.
+                    if (abs(s) < 0.05f) {
+                        drawCircle(
+                            lerp(calm, hot, s.coerceIn(0f, 1f)), cell.minDimension / 2 * (0.46f + s * 0.62f),
+                            Offset(left + w / 2 + dx / far * push, top + h / 2 + dy / far * push),
+                        )
+                    } else translate(left + dx / far * push, top + dy / far * push) {
                         drawPath(
                             shape.load(morph, s.coerceIn(-0.4f, 1.6f)).fit(cell, (0.46f + s * 0.62f).coerceAtLeast(0.1f), s * 120f),
                             lerp(calm, hot, s.coerceIn(0f, 1f)),
@@ -1097,14 +1128,12 @@ private val ShapePress = element(
             PressShape(MaterialShapes.Pill, MaterialShapes.SoftBurst, R.drawable.sym_notifications, R.drawable.sym_notifications_fill, "Notify", ink(3))
         }
     }
-    specimen("awaitEachGesture", "pointerInput", bleed = true) {
+    screen("awaitEachGesture", "pointerInput") {
         var touch by remember { mutableStateOf<Offset?>(null) }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = (maxWidth / 40.dp).toInt().coerceIn(7, 16)
-            ShapeField(
-                columns, 8,
-                Modifier.fillMaxWidth().height(maxWidth / columns * 8).pointerInput(Unit) { finger { touch = it } },
-            ) { touch }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val columns = (maxWidth / 44.dp).toInt().coerceIn(7, 14)
+            val rows = (maxHeight / (maxWidth / columns)).roundToInt().coerceAtLeast(1)
+            ShapeField(columns, rows, Modifier.fillMaxSize().pointerInput(Unit) { finger { touch = it } }) { touch }
         }
     }
     specimen("Animatable", "spring", bleed = true) { TetheredShape() }
@@ -1112,9 +1141,9 @@ private val ShapePress = element(
 
 /** Round bodies that float, bump into each other and can be thrown. */
 @Stable
-private class Pond(val radius: FloatArray, seed: Int) {
+private class Pond(val count: Int, seed: Int) {
     private val random = Random(seed)
-    val count = radius.size
+    val radius = FloatArray(count)
     val x = FloatArray(count)
     val y = FloatArray(count)
     val angle = FloatArray(count)
@@ -1127,10 +1156,11 @@ private class Pond(val radius: FloatArray, seed: Int) {
     var finger = Offset.Zero
     var frame by mutableLongStateOf(0L)
 
-    fun fill(size: Size, calm: Float) {
+    fun fill(size: Size, calm: Float, reach: (Int) -> Float) {
         if (size.width == 0f || size.width == width && size.height == height) return
         val first = width == 0f
         for (i in 0 until count) {
+            radius[i] = reach(i)
             x[i] = if (first) random.nextFloat() * size.width else x[i] / width * size.width
             y[i] = if (first) random.nextFloat() * size.height else y[i] / height * size.height
             if (first) { vx[i] = (random.nextFloat() - 0.5f) * calm * 2; vy[i] = (random.nextFloat() - 0.5f) * calm * 2 }
@@ -1203,7 +1233,7 @@ private class Pond(val radius: FloatArray, seed: Int) {
 private fun FloatingShapes(sizes: List<Dp>, photos: Set<Int>, seed: Int, modifier: Modifier, live: Boolean = true) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val pond = remember { Pond(FloatArray(sizes.size) { with(density) { sizes[it].toPx() / 2 } }, seed) }
+    val pond = remember { Pond(sizes.size, seed) }
     val trails = remember { sizes.indices.map { ShapeTrail(Masks[(it * 5 + seed).mod(Masks.size)].shape) } }
     val squash = remember { sizes.indices.map { Animatable(1f) } }
     val calm = with(density) { (if (live) 26.dp else 16.dp).toPx() }
@@ -1237,7 +1267,11 @@ private fun FloatingShapes(sizes: List<Dp>, photos: Set<Int>, seed: Int, modifie
             }
         }
     }
-    Box(modifier.clipToBounds().onSizeChanged { pond.fill(Size(it.width.toFloat(), it.height.toFloat()), calm) }.then(touch)) {
+    Box(
+        modifier.clipToBounds().onSizeChanged { box ->
+            pond.fill(Size(box.width.toFloat(), box.height.toFloat()), calm) { with(density) { sizes[it].toPx() / 2 } }
+        }.then(touch),
+    ) {
         sizes.forEachIndexed { i, size ->
             val turn = { if (pond.frame < 0) 0f else pond.angle[i] }
             val body = Modifier.size(size).graphicsLayer {
@@ -1339,7 +1373,7 @@ private fun Kaleidoscope() {
     val c = MaterialTheme.colorScheme
     val colors = listOf(c.primaryContainer, c.primary, c.tertiaryContainer, c.tertiary, c.secondaryContainer)
     Box(
-        Modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(1f)
+        Modifier.fillMaxSize()
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -1364,11 +1398,13 @@ private fun Kaleidoscope() {
             },
         Alignment.Center,
     ) {
-        rings.forEachIndexed { i, ring ->
-            val turn = { if (frame < 0) 0f else springs.at[i] * if (i % 2 == 0) 1f else -1f }
-            val size = Modifier.fillMaxSize(1f - i * 0.15f)
-            if (i < colors.size) Box(size.ink(ring, colors[i], scale = { 0.98f }, turn = turn))
-            else PersonPhoto(9, Modifier.fillMaxSize(0.3f).cut(ring, turn = turn), zoom = 0.7f)
+        Box(Modifier.padding(16.dp).widthIn(max = 640.dp).aspectRatio(1f), Alignment.Center) {
+            rings.forEachIndexed { i, ring ->
+                val turn = { if (frame < 0) 0f else springs.at[i] * if (i % 2 == 0) 1f else -1f }
+                val size = Modifier.fillMaxSize(1f - i * 0.15f)
+                if (i < colors.size) Box(size.ink(ring, colors[i], scale = { 0.98f }, turn = turn))
+                else PersonPhoto(9, Modifier.fillMaxSize(0.3f).cut(ring, turn = turn), zoom = 0.7f)
+            }
         }
     }
 }
@@ -1383,14 +1419,18 @@ private val ShapeArt = element(
         )
     },
 ) {
-    specimen("withFrameNanos", "drag", bleed = true) {
-        FloatingShapes(
-            listOf(116.dp, 72.dp, 92.dp, 48.dp, 104.dp, 60.dp, 84.dp, 40.dp, 88.dp, 54.dp, 66.dp, 36.dp),
-            setOf(0, 2, 4, 6, 8), 5, Modifier.fillMaxWidth().height(480.dp),
-        )
+    screen("withFrameNanos", "drag") {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // The shapes grow with the water, so it is as full on a tablet as on a phone.
+            val grow = sqrt(maxWidth / 380.dp * (maxHeight / 480.dp)).coerceIn(0.7f, 1.6f)
+            FloatingShapes(
+                listOf(116.dp, 72.dp, 92.dp, 48.dp, 104.dp, 60.dp, 84.dp, 40.dp, 88.dp, 54.dp, 66.dp, 36.dp).map { it * grow },
+                setOf(0, 2, 4, 6, 8), 5, Modifier.fillMaxSize(),
+            )
+        }
     }
     specimen("animateFloatAsState", "graphicsLayer") { Collage() }
-    specimen("drawPath", "kaleidoscope") { Kaleidoscope() }
+    screen("drawPath", "kaleidoscope") { Kaleidoscope() }
 }
 
 val ShapeMotionElements = listOf(ShapeMorph, ShapeLoop, ShapePress, ShapeArt)

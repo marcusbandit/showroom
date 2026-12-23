@@ -4,7 +4,6 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.IndicationNodeFactory
-import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableState
@@ -41,6 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.withoutVisualEffect
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -62,9 +62,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
@@ -85,13 +82,17 @@ import androidx.graphics.shapes.Morph
 import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Sample
 import com.marcusrosado.showroom.element
+import com.marcusrosado.showroom.ui.BackButton
+import com.marcusrosado.showroom.ui.BarShade
 import com.marcusrosado.showroom.ui.Flow
+import com.marcusrosado.showroom.ui.LocalNavBar
 import com.marcusrosado.showroom.ui.MiniScreen
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Stack
 import com.marcusrosado.showroom.ui.Sym
 import com.marcusrosado.showroom.ui.Tag
 import com.marcusrosado.showroom.ui.quietClick
+import com.marcusrosado.showroom.ui.wrappable
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.cos
@@ -355,17 +356,26 @@ private fun Modifier.plot(easing: Easing, line: Color, dot: Color, width: Dp, at
     }
 }
 
+private const val RestBefore = 250
+private const val RestAfter = 900
+
+/** Runs from 0 to 1 over and over, and stays at the end long enough to be seen there. */
+private suspend fun Animatable<Float, AnimationVector1D>.loop(millis: Int) {
+    while (true) {
+        snapTo(0f)
+        delay(RestBefore.toLong())
+        animateTo(1f, tween(millis, easing = LinearEasing))
+        delay(RestAfter.toLong())
+    }
+}
+
 @Composable
 private fun EasingRace() {
     var group by remember { mutableIntStateOf(0) }
     val clock = remember { Animatable(0f) }
     var runs by remember { mutableIntStateOf(0) }
     val c = MaterialTheme.colorScheme
-    LaunchedEffect(group, runs) {
-        clock.snapTo(0f)
-        delay(250)
-        clock.animateTo(1f, tween(1500, easing = LinearEasing))
-    }
+    LaunchedEffect(group, runs) { clock.loop(1500) }
     Stack(Modifier.widthIn(max = 560.dp).fillMaxWidth(), gap = 16.dp) {
         Choice(Curves.map { it.first }, group) { group = it }
         Column(Modifier.fillMaxWidth().quietClick { runs++ }.padding(vertical = 4.dp), Arrangement.spacedBy(2.dp)) {
@@ -390,7 +400,6 @@ private fun EasingRace() {
                 )
             }
         }
-        PlayButton { runs++ }
     }
 }
 
@@ -398,7 +407,16 @@ private fun EasingRace() {
 private fun CurveCards() {
     val clock = rememberInfiniteTransition(label = "curves").animateFloat(
         0f, 1f,
-        infiniteRepeatable(keyframes { durationMillis = 2200; 0f at 0; 0f at 200 using LinearEasing; 1f at 1700; 1f at 2200 }),
+        infiniteRepeatable(
+            keyframes {
+                val end = RestBefore + 1500
+                durationMillis = end + RestAfter
+                0f at 0
+                0f at RestBefore using LinearEasing
+                1f at end
+                1f at end + RestAfter
+            },
+        ),
         label = "curves",
     )
     val c = MaterialTheme.colorScheme
@@ -428,10 +446,7 @@ private fun BezierLab() {
     val clock = remember { Animatable(0f) }
     var runs by remember { mutableIntStateOf(0) }
     val c = MaterialTheme.colorScheme
-    LaunchedEffect(runs) {
-        clock.snapTo(0f)
-        clock.animateTo(1f, tween(1100, easing = LinearEasing))
-    }
+    LaunchedEffect(runs) { clock.loop(1100) }
     Stack(Modifier.widthIn(max = 420.dp).fillMaxWidth(), gap = 16.dp) {
         Box(
             Modifier.fillMaxWidth().height(300.dp).pointerInput(Unit) {
@@ -443,7 +458,7 @@ private fun BezierLab() {
                     fun Offset.unit() = Offset((x - left) / side, (low - y) / side)
                     fun Offset.px() = Offset(left + x * side, low - y * side)
                     val first = (down.position - a.px()).getDistance() < (down.position - b.px()).getDistance()
-                    if (minOf((down.position - a.px()).getDistance(), (down.position - b.px()).getDistance()) > 56.dp.toPx()) return@awaitEachGesture
+                    if (minOf((down.position - a.px()).getDistance(), (down.position - b.px()).getDistance()) > 40.dp.toPx()) return@awaitEachGesture
                     down.consume()
                     drag(down.id) {
                         val to = it.position.unit().let { p -> Offset(p.x.coerceIn(0f, 1f), p.y.coerceIn(-0.15f, 1.15f)) }
@@ -494,7 +509,6 @@ private fun BezierLab() {
                 }
             },
         )
-        PlayButton { runs++ }
     }
 }
 
@@ -835,53 +849,26 @@ private val DragAndFling = element(
 
 // Overscroll
 
-/**
- * Lets a list inside a page stretch at its own ends. The page would otherwise take what is left of
- * the drag and scroll, and the native stretch would never be seen.
- */
-@Composable
-private fun Modifier.stretchHere(effect: OverscrollEffect): Modifier {
-    val link = remember(effect) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!effect.isInProgress) return Offset.Zero
-                // Only lets go of a stretch that is already there. The list keeps the rest.
-                var rest = available
-                effect.applyToScroll(available, source) { rest = it; it }
-                return available - rest
-            }
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                effect.applyToScroll(available, source) { Offset.Zero }
-                return available
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                effect.applyToFling(available) { Velocity.Zero }
-                return available
-            }
-        }
-    }
-    return nestedScroll(link).overscroll(effect)
-}
-
+/** The whole pane stretches, not only the rows: the list hands its own stretch to the box around it. */
 @Composable
 private fun StretchList() {
     val effect = rememberOverscrollEffect()
-    LazyColumn(
-        Modifier.fillMaxWidth().height(240.dp).then(if (effect != null) Modifier.stretchHere(effect) else Modifier),
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        overscrollEffect = null,
-    ) {
-        items(8) { i ->
-            SegmentedListItem(
-                onClick = {},
-                shapes = ListItemDefaults.segmentedShapes(i, 8),
-                leadingContent = { PersonPhoto(i, Modifier.size(48.dp).clip(CircleShape), zoom = 0.8f) },
-                supportingContent = { Text(Sample.people[i].note) },
-                colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-            ) { Text(name(i)) }
+    Box(Modifier.fillMaxSize().overscroll(effect)) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 12.dp + LocalNavBar.current),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            overscrollEffect = effect?.withoutVisualEffect(),
+        ) {
+            items(Sample.people.size) { i ->
+                SegmentedListItem(
+                    onClick = {},
+                    shapes = ListItemDefaults.segmentedShapes(i, Sample.people.size),
+                    leadingContent = { PersonPhoto(i, Modifier.size(48.dp).clip(CircleShape), zoom = 0.8f) },
+                    supportingContent = { Text(Sample.people[i].note) },
+                    colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                ) { Text(name(i)) }
+            }
         }
     }
 }
@@ -919,7 +906,7 @@ private val Overscroll = element(
         }
     },
 ) {
-    specimen("rememberOverscrollEffect", "LazyColumn", "Modifier.overscroll", bleed = true) { StretchList() }
+    screen("rememberOverscrollEffect", "LazyColumn", "Modifier.overscroll") { StretchList() }
     specimen("HorizontalPager", bleed = true) {
         val state = rememberPagerState { 3 }
         HorizontalPager(state, Modifier.fillMaxWidth().padding(vertical = 16.dp), contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 12.dp) { i ->
@@ -964,32 +951,35 @@ private fun PhotoGrowsHere() {
             transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.defaultEffectsSpec()) },
         ) { person ->
             if (person == null) {
-                LazyVerticalGrid(
-                    GridCells.Adaptive(96.dp), Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(18) { i ->
-                        PersonPhoto(
-                            i,
-                            Modifier.aspectRatio(1f)
-                                .sharedBounds(
-                                    rememberSharedContentState("photo $i"), this@AnimatedContent,
-                                    enter = fadeIn(), exit = fadeOut(), boundsTransform = bounds,
-                                    resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
-                                    clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(20.dp)),
-                                )
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable(enabled = !open) { scope.launch { state.animateTo(i) } },
-                            contentDescription = name(i),
-                        )
+                Scaffold(topBar = { TopAppBar({ Text(Sample.tabs[4]) }, navigationIcon = { BackButton() }) }) { inner ->
+                    LazyVerticalGrid(
+                        GridCells.Adaptive(96.dp), Modifier.fillMaxSize().padding(top = inner.calculateTopPadding()), grid,
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp + inner.calculateBottomPadding()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(32) { i ->
+                            PersonPhoto(
+                                i,
+                                Modifier.aspectRatio(1f)
+                                    .sharedBounds(
+                                        rememberSharedContentState("photo $i"), this@AnimatedContent,
+                                        enter = fadeIn(), exit = fadeOut(), boundsTransform = bounds,
+                                        resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                                        clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(20.dp)),
+                                    )
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .clickable(enabled = !open) { scope.launch { state.animateTo(i) } },
+                                contentDescription = name(i),
+                            )
+                        }
                     }
                 }
             } else {
-                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).verticalScroll(rememberScrollState())) {
-                    Box {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         PersonPhoto(
                             person,
-                            Modifier.fillMaxWidth().height(300.dp)
+                            Modifier.fillMaxWidth().height(360.dp)
                                 .sharedBounds(
                                     rememberSharedContentState("photo $person"), this@AnimatedContent,
                                     enter = fadeIn(), exit = fadeOut(), boundsTransform = bounds,
@@ -999,22 +989,23 @@ private fun PhotoGrowsHere() {
                                 .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)),
                             contentDescription = name(person),
                         )
-                        FilledTonalIconButton(
-                            { scope.launch { state.animateTo(null) } }, IconButtonDefaults.shapes(),
-                            Modifier.padding(12.dp).renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f).animateEnterExit(),
-                        ) { Sym(R.drawable.sym_arrow_back, description = "Back") }
+                        Column(
+                            Modifier.padding(20.dp).navigationBarsPadding().animateEnterExit(
+                                slideInVertically(motion.defaultSpatialSpec()) { it / 3 } + fadeIn(motion.defaultEffectsSpec()),
+                                fadeOut(motion.fastEffectsSpec()),
+                            ),
+                            Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(name(person), style = MaterialTheme.typography.headlineMediumEmphasized)
+                            Tag(Sample.people[person.mod(Sample.people.size)].note)
+                            Text(Sample.paragraph, style = MaterialTheme.typography.bodyLarge)
+                        }
                     }
-                    Column(
-                        Modifier.padding(20.dp).animateEnterExit(
-                            slideInVertically(motion.defaultSpatialSpec()) { it / 3 } + fadeIn(motion.defaultEffectsSpec()),
-                            fadeOut(motion.fastEffectsSpec()),
-                        ),
-                        Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(name(person), style = MaterialTheme.typography.headlineMediumEmphasized)
-                        Tag(Sample.people[person.mod(Sample.people.size)].note)
-                        Text(Sample.paragraph, style = MaterialTheme.typography.bodyLarge)
-                    }
+                    BarShade(Modifier.renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f).animateEnterExit())
+                    FilledTonalIconButton(
+                        { scope.launch { state.animateTo(null) } }, IconButtonDefaults.shapes(),
+                        Modifier.statusBarsPadding().padding(12.dp).renderInSharedTransitionScopeOverlay(zIndexInOverlay = 2f).animateEnterExit(),
+                    ) { Sym(R.drawable.sym_arrow_back, description = "Back") }
                 }
             }
         }
@@ -1141,9 +1132,7 @@ private val ContainerTransform = element(
         }
     },
 ) {
-    specimen("SharedTransitionLayout", "sharedBounds", "SeekableTransitionState", "PredictiveBackHandler", bleed = true) {
-        MiniScreen(500.dp) { PhotoGrowsHere() }
-    }
+    screen("SharedTransitionLayout", "sharedBounds", "SeekableTransitionState", "PredictiveBackHandler", ownBar = true) { PhotoGrowsHere() }
     specimen("sharedBounds", "MediumFloatingActionButton", bleed = true) { MiniScreen(400.dp) { ButtonGrowsHere() } }
     specimen("sharedElement", "SizeTransform") { PlayerGrows() }
 }
@@ -1620,6 +1609,9 @@ private val SizeChange = element(
     }
 }
 
+private const val MostRows = 6
+
+/** Never more rows than fit, so the list has nothing to scroll and the page keeps the drag. */
 @Composable
 private fun LivingList() {
     val rows = remember { mutableStateListOf(0, 1, 2, 3) }
@@ -1641,12 +1633,13 @@ private fun LivingList() {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FilledIconButton(
                 { (0..15).firstOrNull { it !in rows }?.let { rows.add(minOf(1, rows.size), it) } }, IconButtonDefaults.shapes(),
+                enabled = rows.size < MostRows,
             ) { Sym(R.drawable.sym_add, description = "Add") }
             FilledTonalIconButton({ if (rows.isNotEmpty()) rows.removeAt(rows.size / 2) }, IconButtonDefaults.shapes()) { Sym(R.drawable.sym_remove, description = "Remove") }
             FilledTonalIconButton({ rows.shuffle() }, IconButtonDefaults.shapes()) { Sym(R.drawable.sym_shuffle, description = "Shuffle") }
         }
         LazyColumn(
-            Modifier.fillMaxWidth().height(380.dp), state,
+            Modifier.fillMaxWidth().height(64.dp * MostRows + 6.dp * (MostRows - 1)), state, userScrollEnabled = false,
             contentPadding = PaddingValues(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             items(rows, key = { it }) { person ->
@@ -1669,7 +1662,10 @@ private fun LivingList() {
                 ) {
                     Row(Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                         PersonPhoto(person, Modifier.size(48.dp).clip(CircleShape), zoom = 0.8f)
-                        Text(name(person), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            name(person), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                         Box(
                             Modifier.size(48.dp).pointerInput(person) {
                                 detectDragGestures(
@@ -1894,7 +1890,7 @@ private fun BuzzButton(buzz: Buzz) {
             IconButtonDefaults.shapes(), Modifier.size(72.dp),
         ) { Sym(buzz.icon, Modifier.size(30.dp).graphicsLayer { rotationZ = shake.value * 36f }, buzz.name) }
         Text(
-            buzz.name, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium,
+            buzz.name.wrappable(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center,
         )
     }
@@ -2019,10 +2015,10 @@ private val Parallax = element(
         val state = rememberPagerState { 8 }
         Box(Modifier.padding(vertical = 20.dp)) { ParallaxPager(state, 2, 320.dp, 32.dp, 12.dp) }
     }
-    specimen("LazyListLayoutInfo", "LazyColumn", bleed = true) {
+    screen("LazyListLayoutInfo", "LazyColumn") {
         val state = rememberLazyListState()
         LazyColumn(
-            Modifier.fillMaxWidth().height(420.dp), state, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize(), state, contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 16.dp + LocalNavBar.current), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(8) { i ->
                 Box(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(28.dp))) {
@@ -2041,7 +2037,7 @@ private val Parallax = element(
             }
         }
     }
-    specimen("rotationX", "rotationY", "cameraDistance") { TiltCard() }
+    screen("rotationX", "rotationY", "cameraDistance") { Box(Modifier.fillMaxSize(), Alignment.Center) { TiltCard() } }
 }
 
 /** Each photo is wider than its window and moves slower than the page it is on. */
@@ -2161,9 +2157,9 @@ private val PagerElement = element(
     },
 ) {
     specimen("HorizontalPager", "PagerState", "currentPageOffsetFraction", bleed = true) { TurningPager() }
-    specimen("VerticalPager", bleed = true) {
+    screen("VerticalPager") {
         val state = rememberPagerState { 5 }
-        Box(Modifier.fillMaxWidth().height(400.dp)) {
+        Box(Modifier.fillMaxSize()) {
             VerticalPager(state, Modifier.fillMaxSize(), PaddingValues(vertical = 36.dp), pageSpacing = 12.dp) { page ->
                 PersonPhoto(
                     page + 8,

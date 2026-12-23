@@ -65,10 +65,17 @@ private class Role(val name: String, val color: Color, val on: Color, val onName
 
 private fun Color.hex() = "#%06X".format(toArgb() and 0xFFFFFF)
 
-/** A role with its partner's name written in the partner's colour. A tap trades the two. */
+/** A role with its partner's name written in the partner's colour. A tap trades the two for a moment. */
 @Composable
 private fun RowScope.RoleBlock(role: Role) {
     var flipped by remember { mutableStateOf(false) }
+    var taps by remember { mutableIntStateOf(0) }
+    LaunchedEffect(taps) {
+        if (taps == 0) return@LaunchedEffect
+        flipped = true
+        delay(1400)
+        flipped = false
+    }
     val motion = MaterialTheme.motionScheme
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
@@ -81,7 +88,7 @@ private fun RowScope.RoleBlock(role: Role) {
     val edge = if ("urface" in role.name || role.name == "background") MaterialTheme.colorScheme.outlineVariant else Color.Transparent
     Column(
         Modifier.weight(1f).fillMaxHeight().heightIn(min = 104.dp).clip(shape).background(back).border(1.dp, edge, shape)
-            .clickable(touch, ripple(color = front)) { flipped = !flipped }.padding(14.dp),
+            .clickable(touch, ripple(color = front)) { taps++ }.padding(14.dp),
         Arrangement.SpaceBetween,
     ) {
         Text((if (flipped) role.onName else role.name).wrappable(), color = front, style = MaterialTheme.typography.labelLargeEmphasized)

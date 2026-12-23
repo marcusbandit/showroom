@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,7 +90,7 @@ internal fun MailRow(mail: Mail, modifier: Modifier = Modifier, trailing: (@Comp
             PersonPhoto(person, Modifier.size(48.dp).clip(CircleShape), zoom = 0.8f)
         } else {
             Surface(Modifier.size(48.dp), CircleShape, MaterialTheme.colorScheme.secondaryContainer) {
-                Sym(R.drawable.sym_storefront, Modifier.padding(12.dp))
+                Sym(R.drawable.sym_mail, Modifier.padding(12.dp))
             }
         }
     },
@@ -158,8 +160,10 @@ private val Badges = element(
         Flow(gap = 24.dp) {
             listOf(null, 3, 24, 1000).forEachIndexed { i, count ->
                 var shown by remember { mutableStateOf(true) }
+                // A tap pops the badge out, and it comes back by itself.
+                LaunchedEffect(shown) { if (!shown) { delay(600); shown = true } }
                 // Not an icon button: its shape would cut off the wide badges.
-                Box(Modifier.size(56.dp).quietClick { shown = !shown }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).quietClick { shown = false }, contentAlignment = Alignment.Center) {
                     BadgedBox({ LiveBadge(if (shown) count else 0) }) { Sym(Places[i].icon, description = Places[i].label) }
                 }
             }
@@ -458,7 +462,7 @@ private val Loading = element(
 private fun Mailbox(
     push: Dp = 0.dp,
     indicator: @Composable BoxScope.(state: PullToRefreshState, busy: Boolean) -> Unit,
-) = MiniScreen {
+) {
     val mails = remember { Sample.mails.toMutableStateList() }
     val list = rememberLazyListState()
     val pull = rememberPullToRefreshState()
@@ -489,7 +493,10 @@ private fun Mailbox(
                 .graphicsLayer { translationY = pull.distanceFraction * push.toPx() }
                 .background(MaterialTheme.colorScheme.surface),
             list,
-        ) { items(mails, key = { it.subject }) { MailRow(it, Modifier.animateItem()) } }
+        ) {
+            items(mails, key = { it.subject }) { MailRow(it, Modifier.animateItem()) }
+            item { Spacer(Modifier.navigationBarsPadding()) }
+        }
     }
 }
 
@@ -520,13 +527,13 @@ private val PullToRefresh = element(
         }
     },
 ) {
-    specimen("PullToRefreshDefaults.LoadingIndicator", "PullToRefreshBox", bleed = true) {
+    screen("PullToRefreshDefaults.LoadingIndicator", "PullToRefreshBox") {
         Mailbox { pull, busy -> PullToRefreshDefaults.LoadingIndicator(pull, busy, Modifier.align(Alignment.TopCenter)) }
     }
-    specimen("PullToRefreshBox", "PullToRefreshDefaults.Indicator", bleed = true) {
+    screen("PullToRefreshBox", "PullToRefreshDefaults.Indicator") {
         Mailbox { pull, busy -> PullToRefreshDefaults.Indicator(pull, busy, Modifier.align(Alignment.TopCenter)) }
     }
-    specimen("distanceFraction", "PullToRefreshState", "LoadingIndicator", bleed = true) {
+    screen("distanceFraction", "PullToRefreshState", "LoadingIndicator") {
         Mailbox(push = 120.dp) { pull, busy ->
             Box(
                 Modifier.align(Alignment.TopCenter).padding(top = 12.dp).size(96.dp).graphicsLayer {
@@ -543,7 +550,7 @@ private val PullToRefresh = element(
             }
         }
     }
-    specimen("PullToRefreshDefaults.IndicatorBox", "CircularWavyProgressIndicator", bleed = true) {
+    screen("PullToRefreshDefaults.IndicatorBox", "CircularWavyProgressIndicator") {
         Mailbox { pull, busy ->
             PullToRefreshDefaults.IndicatorBox(
                 state = pull,
@@ -596,33 +603,32 @@ private val Snackbars = element(
         SnackbarHost(host)
     },
 ) {
-    specimen("SnackbarHost", "SnackbarHostState", "showSnackbar", "SnackbarResult", bleed = true) {
-        MiniScreen {
-            val host = remember { SnackbarHostState() }
-            val scope = rememberCoroutineScope()
-            val mails = remember { Sample.mails.toMutableStateList() }
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(mails, key = { it.subject }) { mail ->
-                    MailRow(mail, Modifier.animateItem()) {
-                        IconButton(
-                            onClick = {
-                                val at = mails.indexOf(mail)
-                                if (at >= 0) {
-                                    mails.removeAt(at)
-                                    host.currentSnackbarData?.dismiss()
-                                    scope.launch {
-                                        val result = host.showSnackbar(notice(0).text, notice(0).action, duration = SnackbarDuration.Short)
-                                        if (result == SnackbarResult.ActionPerformed) mails.add(at.coerceAtMost(mails.size), mail)
-                                    }
+    screen("SnackbarHost", "SnackbarHostState", "showSnackbar", "SnackbarResult") {
+        val host = remember { SnackbarHostState() }
+        val scope = rememberCoroutineScope()
+        val mails = remember { Sample.mails.toMutableStateList() }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 72.dp)) {
+            items(mails, key = { it.subject }) { mail ->
+                MailRow(mail, Modifier.animateItem()) {
+                    IconButton(
+                        onClick = {
+                            val at = mails.indexOf(mail)
+                            if (at >= 0) {
+                                mails.removeAt(at)
+                                host.currentSnackbarData?.dismiss()
+                                scope.launch {
+                                    val result = host.showSnackbar(notice(0).text, notice(0).action, duration = SnackbarDuration.Short)
+                                    if (result == SnackbarResult.ActionPerformed) mails.add(at.coerceAtMost(mails.size), mail)
                                 }
-                            },
-                            shapes = IconButtonDefaults.shapes(),
-                        ) { Sym(R.drawable.sym_archive, description = "Archive") }
-                    }
+                            }
+                        },
+                        shapes = IconButtonDefaults.shapes(),
+                    ) { Sym(R.drawable.sym_archive, description = "Archive") }
                 }
             }
-            SnackbarHost(host, Modifier.align(Alignment.BottomCenter).widthIn(max = 600.dp))
+            item { Spacer(Modifier.navigationBarsPadding()) }
         }
+        SnackbarHost(host, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().widthIn(max = 600.dp))
     }
     specimen("Snackbar", bleed = true) {
         SnackStage { showSnackbar(notice(it).text) }

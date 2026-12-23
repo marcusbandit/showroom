@@ -8,7 +8,7 @@ object Catalog {
     val sections: List<Section> = listOf(
         Section("Buttons", Tab.Components, ButtonElements + IconButtonElements),
         Section("Button groups", Tab.Components, GroupElements),
-        Section("Floating", Tab.Components, FabElements),
+        Section("FABs and toolbars", Tab.Components, FabElements),
         Section("Selection", Tab.Components, SelectionElements),
         Section("Pickers", Tab.Components, PickerElements),
         Section("Menus", Tab.Components, MenuElements),
@@ -19,12 +19,12 @@ object Catalog {
         Section("Navigation", Tab.Components, NavigationElements),
         Section("Feedback", Tab.Components, CommunicationElements),
 
-        Section("Library", Tab.Shapes, ShapeLibraryElements),
+        Section("Shapes", Tab.Shapes, ShapeLibraryElements),
         Section("Morphing", Tab.Shapes, ShapeMotionElements),
 
         Section("Physics", Tab.Motion, PhysicsElements),
         Section("Transitions", Tab.Motion, TransitionElements),
-        Section("Delight", Tab.Motion, DelightElements),
+        Section("Interaction", Tab.Motion, DelightElements),
 
         Section("Color", Tab.Style, ColorElements),
         Section("Type", Tab.Style, TypeElements),
@@ -32,7 +32,7 @@ object Catalog {
 
         Section("Media", Tab.Showcases, MediaScenes),
         Section("People", Tab.Showcases, PeopleScenes),
-        Section("Everyday", Tab.Showcases, DayScenes),
+        Section("Tools", Tab.Showcases, DayScenes),
     )
 
     private val home: Map<String, Section> = sections.flatMap { s -> s.elements.map { it.id to s } }.toMap()
