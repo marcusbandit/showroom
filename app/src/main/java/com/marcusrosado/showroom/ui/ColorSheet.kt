@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -49,11 +53,15 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,20 +77,32 @@ import com.materialkolor.ktx.themeColorOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val Seeds = listOf(25f, 45f, 75f, 105f, 140f, 170f, 200f, 230f, 262f, 290f, 320f, 350f)
-    .map { Color(Hct.from(it.toDouble(), 60.0, 55.0).toInt()) }
+private val Seeds = listOf(
+    "Red" to 25, "Orange" to 45, "Amber" to 75, "Olive" to 105, "Green" to 140, "Jade" to 170,
+    "Teal" to 200, "Sky" to 230, "Blue" to 262, "Violet" to 290, "Magenta" to 320, "Pink" to 350,
+).map { (name, hue) -> name to Color(Hct.from(hue.toDouble(), 60.0, 55.0).toInt()) }
 
 /** The only settings in the app. The page behind stays bright, so every change shows on it. */
 @Composable
-fun ColorSheet(colors: ColorStore, onDismiss: () -> Unit) {
+fun ColorSheet(colors: ColorStore, seam: Seam?, onDismiss: () -> Unit) {
     val choice by colors.choice.collectAsStateWithLifecycle()
     val people = LocalPeople.current
     val current = MaterialTheme.colorScheme.primary
     val dark = choice.isDark()
 
-    ModalBottomSheet(onDismissRequest = onDismiss, scrimColor = Color.Transparent) {
+    // On a bent phone it keeps to one half: under the crease, or on the list's side of it.
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val low = seam?.takeIf { !it.vertical }?.let { with(density) { (window.height - it.bounds.bottom).toDp() } - 56.dp } ?: Dp.Infinity
+    val side = seam?.takeIf { it.vertical }?.bounds?.left
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.offset { IntOffset(if (side != null) (side - window.width) / 2 else 0, 0) },
+        sheetMaxWidth = minOf(BottomSheetDefaults.SheetMaxWidth, side?.let { with(density) { it.toDp() } } ?: Dp.Infinity),
+        scrimColor = Color.Transparent,
+    ) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp),
+            Modifier.heightIn(max = low).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Row(
@@ -118,8 +138,8 @@ fun ColorSheet(colors: ColorStore, onDismiss: () -> Unit) {
                     current.takeIf { choice.wallpaper } ?: Color(0xFF8E8E93), choice.style, dark, choice.wallpaper, "Wallpaper",
                     icon = R.drawable.sym_wallpaper,
                 ) { colors.set { it.copy(wallpaper = true) } }
-                Seeds.forEach { seed ->
-                    Swatch(seed, choice.style, dark, !choice.wallpaper && choice.seed == seed, "Color") {
+                Seeds.forEach { (name, seed) ->
+                    Swatch(seed, choice.style, dark, !choice.wallpaper && choice.seed == seed, name) {
                         colors.set { it.copy(wallpaper = false, seed = seed) }
                     }
                 }
@@ -146,6 +166,7 @@ fun ColorSheet(colors: ColorStore, onDismiss: () -> Unit) {
                         val snapped = if (kotlin.math.abs(v) < 0.06f) 0f else v
                         colors.set { (if (it.wallpaper) it.copy(wallpaper = false, seed = current) else it).copy(contrast = snapped) }
                     },
+                    modifier = Modifier.semantics { contentDescription = "Contrast" },
                     track = { SliderDefaults.CenteredTrack(it) },
                 )
             }
@@ -163,11 +184,13 @@ fun ColorSheet(colors: ColorStore, onDismiss: () -> Unit) {
 
             AnimatedVisibility(dark) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    Modifier.fillMaxWidth()
+                        .toggleable(choice.black, role = Role.Switch) { on -> colors.set { it.copy(black = on) } }
+                        .heightIn(min = 48.dp).padding(horizontal = 24.dp),
                     Arrangement.SpaceBetween, Alignment.CenterVertically,
                 ) {
                     Text("Black background", style = MaterialTheme.typography.titleSmall)
-                    Switch(choice.black, { on -> colors.set { it.copy(black = on) } })
+                    Switch(choice.black, null)
                 }
             }
         }
@@ -217,7 +240,7 @@ private fun Swatch(
 private fun PhotoSwatch(index: Int, seed: Color?, picked: Boolean, onClick: () -> Unit) {
     val ring = seed ?: MaterialTheme.colorScheme.outlineVariant
     Box(
-        Modifier.size(64.dp).semantics { contentDescription = "Color from photo"; selected = picked; role = Role.RadioButton }.quietClick(onClick),
+        Modifier.size(64.dp).semantics { contentDescription = "Color from photo ${index + 1}"; selected = picked; role = Role.RadioButton }.quietClick(onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(56.dp).border(if (picked) 6.dp else 3.dp, ring, CircleShape).padding(if (picked) 8.dp else 5.dp)) {

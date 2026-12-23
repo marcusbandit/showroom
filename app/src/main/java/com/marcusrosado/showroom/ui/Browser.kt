@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -100,6 +98,11 @@ fun Browser(
     selected: String?,
     specimen: String?,
     wide: Boolean,
+    /** Something else lies over the whole of it. */
+    covered: Boolean,
+    /** An element that was opened from somewhere else and should be brought into view. */
+    follow: String?,
+    onFollowed: () -> Unit,
     onPick: (Pick) -> Unit,
     onColors: () -> Unit,
 ) {
@@ -120,16 +123,17 @@ fun Browser(
         }
     }
 
-    // Beside a detail that moves on by itself, the list keeps up with it.
-    LaunchedEffect(selected) {
-        if (selected == null) return@LaunchedEffect
+    // Beside a detail that moves on by itself, the list keeps up with it. What was tapped here stays where it is.
+    LaunchedEffect(selected, follow) {
+        if (follow == null || follow != selected) return@LaunchedEffect
         if (look == Look.Gallery) {
-            val i = cells.indexOfFirst { it is Cell.Tile && it.element.id == selected }
+            val i = cells.indexOfFirst { it is Cell.Tile && it.element.id == follow }
             if (i >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == i }) grid.glideTo(i)
         } else {
-            val i = rows.indexOfFirst { it is Line.Name && it.element.id == selected }
-            if (i >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == i }) list.animateScrollToItem(i)
+            val i = rows.indexOfFirst { it is Line.Name && it.element.id == follow }
+            if (i >= 0 && list.layoutInfo.visibleItemsInfo.none { rows[it.index].element?.id == follow }) list.animateScrollToItem(i)
         }
+        onFollowed()
     }
 
     val search = rememberSearchBarState()
@@ -142,11 +146,18 @@ fun Browser(
             focus.clearFocus()
         }
     }
+    // Another tab throws this one away, and the search has to be shut before that.
+    val found: (Pick) -> Unit = { hit ->
+        scope.launch {
+            if (Catalog.tabOf(hit.element) == tab) launch { search.animateToCollapsed() } else search.animateToCollapsed()
+            onPick(hit)
+        }
+    }
     val field: @Composable () -> Unit = {
         SearchBarDefaults.InputField(
             textFieldState = query,
             searchBarState = search,
-            onSearch = { text -> Catalog.search(text).firstOrNull()?.let { scope.launch { search.animateToCollapsed() }; onPick(Pick(it.element, it.specimen?.name)) } },
+            onSearch = { text -> Catalog.search(text).firstOrNull()?.let { found(Pick(it.element, it.specimen?.name)) } },
             placeholder = { Text("Search") },
             leadingIcon = {
                 if (search.currentValue == SearchBarValue.Expanded) {
@@ -191,7 +202,7 @@ fun Browser(
                 label = "look",
             ) { l ->
                 when (l) {
-                    Look.Gallery -> Gallery(cells, grid, selected, onPick)
+                    Look.Gallery -> Gallery(cells, grid, selected, covered, onPick)
                     Look.List -> Index(rows, list, selected, specimen, onPick)
                 }
             }
@@ -199,10 +210,7 @@ fun Browser(
     }
 
     val results: @Composable () -> Unit = {
-        Results(query.text.toString()) { hit ->
-            scope.launch { search.animateToCollapsed() }
-            onPick(hit)
-        }
+        Results(query.text.toString(), found)
     }
     if (wide) {
         ExpandedDockedSearchBar(search, field) { results() }
@@ -282,13 +290,13 @@ private fun gallery(sections: List<Section>): List<Cell> = buildList {
     }
 }
 
-/** A slow clock for the tiles. It stops while the list moves, and when the phone has animations off. */
+/** A slow clock for the tiles. It stops while the list moves or is [covered], and when the phone has animations off. */
 @Composable
-private fun rememberClock(state: LazyGridState): State<Int> {
+private fun rememberClock(state: LazyGridState, covered: Boolean): State<Int> {
     val ticks = remember { mutableIntStateOf(0) }
     val resolver = LocalContext.current.contentResolver
-    LaunchedEffect(state) {
-        if (Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) return@LaunchedEffect
+    LaunchedEffect(state, covered) {
+        if (covered || Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) return@LaunchedEffect
         while (true) {
             delay(420)
             if (!state.isScrollInProgress) ticks.intValue++
@@ -298,15 +306,15 @@ private fun rememberClock(state: LazyGridState): State<Int> {
 }
 
 @Composable
-private fun Gallery(cells: List<Cell>, state: LazyGridState, selected: String?, onPick: (Pick) -> Unit) {
-    val clock = rememberClock(state)
+private fun Gallery(cells: List<Cell>, state: LazyGridState, selected: String?, covered: Boolean, onPick: (Pick) -> Unit) {
+    val clock = rememberClock(state, covered)
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         state = state,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp, end = 16.dp, top = 4.dp,
-            bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+            bottom = 24.dp + LocalNavBar.current,
         ),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -372,9 +380,11 @@ private fun Tile(cell: Cell.Tile, clock: State<Int>, selected: Boolean, onPick: 
 }
 
 private sealed interface Line {
+    val element: Element? get() = null
+
     class Head(val section: Section) : Line
-    class Name(val element: Element) : Line
-    class Item(val element: Element, val specimen: Specimen, val index: Int, val count: Int) : Line
+    class Name(override val element: Element) : Line
+    class Item(override val element: Element, val specimen: Specimen, val index: Int, val count: Int) : Line
 }
 
 private fun index(sections: List<Section>): List<Line> = buildList {
@@ -399,7 +409,7 @@ private fun Index(rows: List<Line>, state: androidx.compose.foundation.lazy.Lazy
         ),
         contentPadding = PaddingValues(
             start = 16.dp, end = 20.dp,
-            bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+            bottom = 24.dp + LocalNavBar.current,
         ),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {

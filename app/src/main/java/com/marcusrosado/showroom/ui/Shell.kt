@@ -5,15 +5,16 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateRectAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
@@ -56,15 +58,15 @@ data class Plan(
     val two: Boolean,
     /** Navigation stands at the side. */
     val rail: Boolean,
-    /** The screen stands like a laptop: detail above the crease, everything to touch below it. */
-    val tabletop: Boolean = false,
+    /** The crease, while there is one. A lying one puts the detail above it and everything to touch below. */
+    val seam: Seam? = null,
 )
 
 /**
  * One plan per window size and bend. A phone stacks the detail over the list, a wide window puts
  * them side by side, and a bent one gives each its own half so nothing lies on the crease.
  */
-fun planFor(window: IntRect, seam: Seam?, density: Density, bottomInset: Int, startInset: Int): Plan = with(density) {
+fun planFor(window: IntRect, seam: Seam?, density: Density, bottomInset: Int, startInset: Int, endInset: Int): Plan = with(density) {
     val w = window.width
     val h = window.height
     val rail = w >= 600.dp.roundToPx()
@@ -75,22 +77,24 @@ fun planFor(window: IntRect, seam: Seam?, density: Density, bottomInset: Int, st
     }
     val left = if (rail) 96.dp.roundToPx() + startInset else 0
     val nav = IntRect(0, 0, left, h)
+    // Lying down, a phone can have its buttons or its camera on the right.
+    val right = w - endInset
     if (seam != null && seam.vertical) {
         return Plan(
-            nav, IntRect(left, 0, seam.bounds.left, h), IntRect(seam.bounds.right, 0, w, h),
-            two = true, rail = rail,
+            nav, IntRect(left, 0, seam.bounds.left, h), IntRect(seam.bounds.right, 0, right, h),
+            two = true, rail = rail, seam = seam,
         )
     }
     if (seam != null) {
         val bar = if (rail) 0 else 64.dp.roundToPx() + bottomInset
         return Plan(
             if (rail) nav.copy(top = seam.bounds.bottom) else IntRect(0, h - bar, w, h),
-            IntRect(left, seam.bounds.bottom + 12.dp.roundToPx(), w, h - bar), IntRect(0, 0, w, seam.bounds.top),
-            two = true, rail = rail, tabletop = true,
+            IntRect(left, seam.bounds.bottom + 12.dp.roundToPx(), w, h - bar), IntRect(0, 0, right, seam.bounds.top),
+            two = true, rail = rail, seam = seam,
         )
     }
     val list = ((w - left) * 0.46f).toInt().coerceIn(320.dp.roundToPx(), 440.dp.roundToPx())
-    return Plan(nav, IntRect(left, 0, left + list, h), IntRect(left + list, 0, w, h), two = true, rail = true)
+    return Plan(nav, IntRect(left, 0, left + list, h), IntRect(left + list, 0, right, h), two = true, rail = true)
 }
 
 /** Lays the content out at a place that may be moving, without recomposing it. */
@@ -100,6 +104,18 @@ private fun Modifier.at(rect: State<Rect>) = layout { measurable, constraints ->
     layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(r.left, r.top) }
 }
 
+/** What of the phone's own bars and keyboard lies beside [pane] is already out of its way. */
+private fun Modifier.standsAt(pane: IntRect, window: IntSize, density: Density): Modifier = with(density) {
+    consumeWindowInsets(
+        PaddingValues.Absolute(
+            left = pane.left.coerceAtLeast(0).toDp(),
+            top = pane.top.coerceAtLeast(0).toDp(),
+            right = (window.width - pane.right).coerceAtLeast(0).toDp(),
+            bottom = (window.height - pane.bottom).coerceAtLeast(0).toDp(),
+        ),
+    )
+}
+
 @Composable
 fun rememberPlan(): Plan {
     val density = LocalDensity.current
@@ -107,8 +123,9 @@ fun rememberPlan(): Plan {
     val seam = rememberSeam()
     val bottom = WindowInsets.navigationBars.getBottom(density)
     val start = WindowInsets.safeDrawing.getLeft(density, LocalLayoutDirection.current)
-    return remember(size, seam, density, bottom, start) {
-        planFor(IntRect(0, 0, size.width, size.height), seam, density, bottom, start)
+    val end = WindowInsets.safeDrawing.getRight(density, LocalLayoutDirection.current)
+    return remember(size, seam, density, bottom, start, end) {
+        planFor(IntRect(0, 0, size.width, size.height), seam, density, bottom, start, end)
     }
 }
 
@@ -134,16 +151,13 @@ fun Shell(
     val listAt = key(window) { animateRectAsState(plan.list.toRect(), spec, label = "list") }
     val detailAt = key(window) { animateRectAsState(plan.detail.toRect(), spec, label = "detail") }
 
-    val shown = remember { Animatable(if (open || plan.two) 1f else 0f) }
+    // Starts over when the detail goes from beside the list to over it, or the first frame would show it.
+    val shown = remember(plan.two) { Animatable(if (open || plan.two) 1f else 0f) }
     val scope = rememberCoroutineScope()
     val openSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val closeSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    LaunchedEffect(open, plan.two) {
-        when {
-            plan.two -> shown.snapTo(1f)
-            open -> shown.animateTo(1f, openSpec)
-            else -> shown.animateTo(0f, closeSpec)
-        }
+    LaunchedEffect(open, shown) {
+        if (!plan.two) shown.animateTo(if (open) 1f else 0f, if (open) openSpec else closeSpec)
     }
 
     var drift by remember { mutableFloatStateOf(0f) }
@@ -166,14 +180,14 @@ fun Shell(
     val density = LocalDensity.current
     val two = plan.two
     val visible = two || open || shown.value > 0.001f
+    val bar = WindowInsets.navigationBars.getBottom(density)
+    fun barOver(pane: IntRect) = with(density) { (bar - (window.height - pane.bottom)).coerceAtLeast(0).toDp() }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.page)) {
-        // The status bar is above the crease and the navigation bar below it.
-        val lower = if (plan.tabletop) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
         Box(
-            Modifier.at(listAt).then(lower)
-                .then(if (!plan.rail) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
-        ) { list() }
-        Box(Modifier.at(navAt).then(lower)) { nav() }
+            Modifier.at(listAt).standsAt(plan.list, window, density)
+                .graphicsLayer { alpha = if (!two && shown.value == 1f && drift == 0f) 0f else 1f },
+        ) { CompositionLocalProvider(LocalNavBar provides barOver(plan.list), content = list) }
+        Box(Modifier.at(navAt).standsAt(plan.nav, window, density)) { nav() }
         if (!two && visible) {
             Box(
                 Modifier.fillMaxSize()
@@ -185,7 +199,7 @@ fun Shell(
         }
         Box(
             Modifier.at(detailAt)
-                .then(if (plan.tabletop) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)
+                .standsAt(plan.detail, window, density)
                 .graphicsLayer {
                     if (two) {
                         // A sheet waiting below the edge of one pane must not hang over the next.
@@ -210,7 +224,7 @@ fun Shell(
                     clip = true
                     shape = TopSlice(height / s, 28.dp.toPx() / s)
                 },
-        ) { if (visible) detail() }
+        ) { if (visible) CompositionLocalProvider(LocalNavBar provides barOver(plan.detail), content = detail) }
     }
 }
 

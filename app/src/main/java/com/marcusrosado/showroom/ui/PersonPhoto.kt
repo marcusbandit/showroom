@@ -8,11 +8,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -36,7 +36,7 @@ import com.marcusrosado.showroom.data.Shot
 import kotlin.math.roundToInt
 
 /** The pictures of people found in the gallery, newest first. Empty until some are found. */
-val LocalPeople = staticCompositionLocalOf<List<Shot>> { emptyList() }
+val LocalPeople = compositionLocalOf<List<Shot>> { emptyList() }
 
 /** Where in its box a photo has the face, as fractions of the box. Known once the photo is drawn. */
 @Stable
@@ -95,7 +95,7 @@ fun PersonPhoto(
 ) {
     val shots = LocalPeople.current
     if (shots.isEmpty()) {
-        Nobody(index, modifier)
+        Nobody(index, modifier, contentDescription)
         return
     }
     val shot = shots[index.mod(shots.size)]
@@ -123,7 +123,7 @@ fun PersonPhoto(
 }
 
 @Composable
-private fun Nobody(index: Int, modifier: Modifier) {
+private fun Nobody(index: Int, modifier: Modifier, contentDescription: String?) {
     val c = MaterialTheme.colorScheme
     val (back, front) = when (index.mod(4)) {
         0 -> c.primaryContainer to c.onPrimaryContainer
@@ -133,7 +133,7 @@ private fun Nobody(index: Int, modifier: Modifier) {
     }
     Box(modifier.background(back).clipToBounds(), contentAlignment = Alignment.Center) {
         Icon(
-            painterResource(R.drawable.sym_person_fill), null,
+            painterResource(R.drawable.sym_person_fill), contentDescription,
             Modifier.fillMaxSize(0.6f), tint = front.copy(alpha = 0.7f),
         )
     }

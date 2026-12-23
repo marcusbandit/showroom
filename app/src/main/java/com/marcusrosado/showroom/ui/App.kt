@@ -89,6 +89,7 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
     val picks = rememberSaveable(saver = PicksSaver) { mutableStateMapOf() }
     var focus by remember { mutableStateOf<String?>(null) }
     var origin by remember { mutableStateOf<Rect?>(null) }
+    var follow by remember { mutableStateOf<String?>(null) }
 
     val shown = Catalog.byId[picks[tab]] ?: Catalog.elements(tab).first()
     val pick: (Pick) -> Unit = {
@@ -96,6 +97,8 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
         picks[tab] = it.element.id
         focus = it.specimen
         origin = it.from
+        // Without a place it came from, it was not tapped in the list.
+        follow = it.element.id.takeIf { _ -> it.from == null }
         open = true
     }
 
@@ -168,6 +171,9 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
                         selected = if (plan.two) shown.id else null,
                         specimen = focus,
                         wide = plan.rail,
+                        covered = open && !plan.two,
+                        follow = follow,
+                        onFollowed = { follow = null },
                         onPick = pick,
                         onColors = { coloring = true },
                     )
@@ -194,7 +200,7 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
                             element = element,
                             focus = focus.takeIf { element == shown },
                             onColors = { coloring = true },
-                            onPick = { pick(Pick(it, from = origin)) },
+                            onPick = { pick(Pick(it, from = origin)); follow = it.id },
                         )
                     }
                 }
@@ -202,5 +208,5 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
         },
     )
 
-    if (coloring) ColorSheet(colors, onDismiss = { coloring = false })
+    if (coloring) ColorSheet(colors, plan.seam, onDismiss = { coloring = false })
 }

@@ -129,8 +129,10 @@ class People(private val context: Context) {
                 }
                 seen[picture.id] = shot
                 if (shot != null) {
-                    val found = seen.values.filterNotNull().spread()
-                    if (found.size > state.value.size) state.value = found
+                    // Few and large steps, since every one of them can change who is in a picture.
+                    val found = seen.values.filterNotNull().moments()
+                    val next = Steps.firstOrNull { it > state.value.size }
+                    if (next != null && found.size >= next) state.value = found
                     if (found.size >= ENOUGH) break
                 }
             }
@@ -142,13 +144,16 @@ class People(private val context: Context) {
     }
 
     /** One picture per moment, so a burst of the same smile does not fill the app. */
-    private fun List<Shot>.spread(): List<Shot> {
+    private fun List<Shot>.moments(): List<Shot> {
         val kept = ArrayList<Shot>()
         for (shot in this) {
             if (kept.none { kotlin.math.abs(it.takenAt - shot.takenAt) < SAME_MOMENT_SECONDS }) kept += shot
         }
-        return if (kept.size >= FEW) kept else this
+        return kept
     }
+
+    /** The moments, or every picture when the whole gallery has only a few. */
+    private fun List<Shot>.spread(): List<Shot> = moments().takeIf { it.size >= FEW } ?: take(ENOUGH)
 
     private fun readCache(): Map<Long, Shot?> = runCatching {
         cache.readLines().associate { line ->
@@ -176,6 +181,7 @@ class People(private val context: Context) {
         private const val MAX_LOOKED_AT = 900
         private const val ENOUGH = 40
         private const val FEW = 12
+        private val Steps = intArrayOf(4, FEW)
         private const val MIN_FACE = 0.1f
         private const val SAME_MOMENT_SECONDS = 30
     }

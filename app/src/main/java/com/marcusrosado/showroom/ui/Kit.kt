@@ -20,6 +20,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -97,6 +98,9 @@ fun BarShade(modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme.surface
     Box(modifier.fillMaxWidth().height(88.dp).background(Brush.verticalGradient(listOf(c.copy(alpha = 0.6f), c.copy(alpha = 0f)))))
 }
+
+/** How much of the phone's navigation bar lies over the pane this is in. */
+val LocalNavBar = compositionLocalOf { 0.dp }
 
 /** How to leave the page being shown, or null while it stands beside the list. */
 val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
