@@ -125,7 +125,8 @@ fun Browser(
 
     // Beside a detail that moves on by itself, the list keeps up with it. What was tapped here stays where it is.
     LaunchedEffect(selected, follow) {
-        if (follow == null || follow != selected) return@LaunchedEffect
+        // The tab on its way out sees it too, and must leave it for the one that has it.
+        if (follow == null || follow != selected || sections.none { s -> s.elements.any { it.id == follow } }) return@LaunchedEffect
         if (look == Look.Gallery) {
             val i = cells.indexOfFirst { it is Cell.Tile && it.element.id == follow }
             if (i >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == i }) grid.glideTo(i)
