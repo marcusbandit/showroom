@@ -1,0 +1,206 @@
+package com.marcusrosado.showroom.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailDefaults
+import androidx.compose.material3.WideNavigationRailItem
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.marcusrosado.showroom.Catalog
+import com.marcusrosado.showroom.Element
+import com.marcusrosado.showroom.Tab
+import com.marcusrosado.showroom.data.ColorStore
+import com.marcusrosado.showroom.data.People
+
+/** How the browser shows a tab. */
+enum class Look { Gallery, List }
+
+/** What was asked for: an element, and the specimen on its page if it was found by that name. */
+data class Pick(val element: Element, val specimen: String? = null, val from: Rect? = null)
+
+@Composable
+fun App(colors: ColorStore, people: People, wanted: String?, onOpened: () -> Unit) {
+    val choice by colors.choice.collectAsStateWithLifecycle()
+    val shots by people.shots.collectAsStateWithLifecycle()
+
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { people.refresh() }
+    LifecycleResumeEffect(people) {
+        people.refresh()
+        onPauseOrDispose { }
+    }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!asked && !people.allowed) ask.launch(People.Permissions)
+        asked = true
+    }
+
+    ShowroomTheme(choice) {
+        CompositionLocalProvider(LocalPeople provides shots) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.page) { Rooms(colors, wanted, onOpened) }
+        }
+    }
+}
+
+private val PicksSaver: Saver<androidx.compose.runtime.snapshots.SnapshotStateMap<Tab, String>, Any> = listSaver(
+    save = { map -> map.flatMap { listOf(it.key.name, it.value) } },
+    restore = { flat ->
+        mutableStateMapOf<Tab, String>().apply { flat.chunked(2).forEach { put(Tab.valueOf(it[0]), it[1]) } }
+    },
+)
+
+@Composable
+private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
+    val plan = rememberPlan()
+    var tab by rememberSaveable { mutableStateOf(Tab.Components) }
+    var open by rememberSaveable { mutableStateOf(false) }
+    var look by rememberSaveable { mutableStateOf(Look.Gallery) }
+    var coloring by rememberSaveable { mutableStateOf(false) }
+    val picks = rememberSaveable(saver = PicksSaver) { mutableStateMapOf() }
+    var focus by remember { mutableStateOf<String?>(null) }
+    var origin by remember { mutableStateOf<Rect?>(null) }
+
+    val shown = Catalog.byId[picks[tab]] ?: Catalog.elements(tab).first()
+    val pick: (Pick) -> Unit = {
+        tab = Catalog.tabOf(it.element)
+        picks[tab] = it.element.id
+        focus = it.specimen
+        origin = it.from
+        open = true
+    }
+
+    LaunchedEffect(wanted) {
+        Catalog.byId[wanted ?: return@LaunchedEffect]?.let { pick(Pick(it)) }
+        onOpened()
+    }
+
+    // Back from any other tab comes home first. The detail's own back sits on top of this one.
+    BackHandler(enabled = tab != Tab.Components && !(open && !plan.two)) { tab = Tab.Components; open = false }
+
+    val goTo: (Tab) -> Unit = { if (it != tab) { tab = it; open = false; focus = null } }
+    val pages = rememberSaveableStateHolder()
+    val motion = MaterialTheme.motionScheme
+
+    Shell(
+        plan = plan,
+        open = open,
+        origin = origin,
+        onClose = { open = false },
+        nav = {
+            if (plan.rail) {
+                WideNavigationRail(
+                    colors = WideNavigationRailDefaults.colors(containerColor = MaterialTheme.colorScheme.page),
+                    arrangement = Arrangement.Center,
+                ) {
+                    Tab.entries.forEach { t ->
+                        WideNavigationRailItem(
+                            selected = t == tab,
+                            onClick = { goTo(t) },
+                            icon = { Sym(if (t == tab) t.iconFill else t.icon) },
+                            label = { Text(t.label) },
+                            railExpanded = false,
+                        )
+                    }
+                }
+            } else {
+                ShortNavigationBar(containerColor = MaterialTheme.colorScheme.page) {
+                    Tab.entries.forEach { t ->
+                        ShortNavigationBarItem(
+                            selected = t == tab,
+                            onClick = { goTo(t) },
+                            icon = { Sym(if (t == tab) t.iconFill else t.icon) },
+                            label = {
+                                // Five long names on the narrowest phones.
+                                Text(
+                                    t.label, maxLines = 1, softWrap = false,
+                                    autoSize = TextAutoSize.StepBased(8.sp, LocalTextStyle.current.fontSize, 0.5.sp),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        },
+        list = {
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = {
+                    (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f)) togetherWith
+                        fadeOut(motion.fastEffectsSpec())
+                },
+                label = "tab",
+            ) { t ->
+                pages.SaveableStateProvider(t) {
+                    Browser(
+                        tab = t,
+                        look = look,
+                        onLook = { look = it },
+                        selected = if (plan.two) shown.id else null,
+                        specimen = focus,
+                        wide = plan.rail,
+                        onPick = pick,
+                        onColors = { coloring = true },
+                    )
+                }
+            }
+        },
+        detail = {
+            CompositionLocalProvider(LocalBack provides if (plan.two) null else ({ open = false })) {
+                AnimatedContent(
+                    targetState = shown,
+                    contentKey = { it.id },
+                    transitionSpec = {
+                        if (!plan.two && !open) {
+                            fadeIn(androidx.compose.animation.core.snap()) togetherWith fadeOut(androidx.compose.animation.core.snap())
+                        } else {
+                            (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f)) togetherWith
+                                fadeOut(motion.fastEffectsSpec())
+                        }
+                    },
+                    label = "detail",
+                ) { element ->
+                    pages.SaveableStateProvider(element.id) {
+                        ElementScreen(
+                            element = element,
+                            focus = focus.takeIf { element == shown },
+                            onColors = { coloring = true },
+                            onPick = { pick(Pick(it, from = origin)) },
+                        )
+                    }
+                }
+            }
+        },
+    )
+
+    if (coloring) ColorSheet(colors, onDismiss = { coloring = false })
+}
