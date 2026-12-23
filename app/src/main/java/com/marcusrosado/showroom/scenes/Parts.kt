@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -159,6 +161,8 @@ internal fun <T : Any> Depth(
     val close by rememberUpdatedState(onClose)
     val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    // The list is gone while a page covers it, and finds its settings again when it is back.
+    val kept = rememberSaveableStateHolder()
     LaunchedEffect(open) { seek.animateTo(open) }
     PredictiveBackHandler(open != null) { events ->
         try {
@@ -174,7 +178,7 @@ internal fun <T : Any> Depth(
             transitionSpec = {
                 (fadeIn(enter) togetherWith fadeOut(exit)).apply { targetContentZIndex = if (targetState != null) 1f else 0f }
             },
-        ) { content(it, this) }
+        ) { kept.SaveableStateProvider(it ?: "list") { content(it, this) } }
     }
 }
 
@@ -229,7 +233,13 @@ internal class Reorder(
 
     private fun row(key: Any?) = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
 
-    fun shift(key: Any): Float = if (key != held) 0f else row(key)?.let { pull - it.offset } ?: 0f
+    /** Where the held row is drawn: under the finger, but never outside the list. */
+    private fun place(row: LazyListItemInfo): Float {
+        val top = list.layoutInfo.viewportStartOffset.toFloat()
+        return pull.coerceIn(top, (list.layoutInfo.viewportEndOffset - row.size).toFloat().coerceAtLeast(top))
+    }
+
+    fun shift(key: Any): Float = if (key != held) 0f else row(key)?.let { place(it) - it.offset } ?: 0f
 
     fun start(key: Any) {
         if (held != null) return
@@ -241,7 +251,8 @@ internal class Reorder(
             // Near an edge the list moves under the row, once per frame.
             while (held == key && !settling) {
                 withFrameNanos { }
-                val r = row(key) ?: continue
+                // Taken away while it was held, and nothing is left to let go of.
+                val r = row(key) ?: run { held = null; return@launch }
                 val info = list.layoutInfo
                 val room = r.size * 0.6f
                 val over = when {
@@ -266,7 +277,7 @@ internal class Reorder(
     private fun swap() {
         val key = held ?: return
         val row = row(key) ?: return
-        val middle = pull + row.size / 2f
+        val middle = place(row) + row.size / 2f
         val over = list.layoutInfo.visibleItemsInfo.firstOrNull {
             it.key != key && movable(it.key) && middle > it.offset && middle < it.offset + it.size
         } ?: return
@@ -284,7 +295,7 @@ internal class Reorder(
         haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
         scope.launch {
             settling = true
-            row(key)?.let { animate(pull, it.offset.toFloat()) { v, _ -> pull = v } }
+            row(key)?.let { animate(place(it), it.offset.toFloat()) { v, _ -> pull = v } }
             settling = false
             held = null
         }

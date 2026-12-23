@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -52,6 +51,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -79,10 +79,12 @@ import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Sample
 import com.marcusrosado.showroom.scene
 import com.marcusrosado.showroom.ui.BackButton
+import com.marcusrosado.showroom.ui.LocalNavBar
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Sym
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 @Stable
 private class Tile(val name: String, val icon: Int, val iconOn: Int, on: Boolean, wide: Boolean) {
@@ -198,20 +200,30 @@ private fun Thick(state: SliderState, icon: Int, name: String, high: Dp = 64.dp,
     )
 }
 
+@Stable
+private class Playing {
+    var on by mutableStateOf(true)
+    var track by mutableIntStateOf(3)
+    var at by mutableFloatStateOf(0.3f)
+}
+
 @Composable
-private fun Media(modifier: Modifier = Modifier) {
+private fun Media(play: Playing, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val haptics = LocalHapticFeedback.current
-    var playing by remember { mutableStateOf(true) }
-    var track by remember { mutableIntStateOf(3) }
-    var at by remember { mutableFloatStateOf(0.3f) }
+    val playing = play.on
+    val track = play.track
+    fun next() {
+        play.at = 0f
+        play.track = (play.track + 1) % Sample.tracks.size
+    }
     LaunchedEffect(playing, track) {
         var last = withFrameNanos { it }
-        while (playing) withFrameNanos {
-            at += (it - last) / 1e9f / Sample.tracks[track].seconds
+        while (play.on) withFrameNanos {
+            play.at += (it - last) / 1e9f / Sample.tracks[play.track].seconds
             last = it
-            if (at >= 1f) { at = 0f; track = (track + 1) % Sample.tracks.size }
+            if (play.at >= 1f) next()
         }
     }
     Surface(modifier.fillMaxWidth().height(184.dp), RoundedCornerShape(36.dp), c.primaryContainer) {
@@ -237,7 +249,7 @@ private fun Media(modifier: Modifier = Modifier) {
                         playing,
                         {
                             haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                            playing = it
+                            play.on = it
                         },
                         IconButtonDefaults.toggleableShapes(IconButtonDefaults.mediumRoundShape, IconButtonDefaults.mediumPressedShape, IconButtonDefaults.mediumSquareShape),
                         Modifier.size(72.dp, 60.dp),
@@ -249,9 +261,9 @@ private fun Media(modifier: Modifier = Modifier) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         LinearWavyProgressIndicator(
-                            { at }, Modifier.weight(1f), trackColor = c.onPrimaryContainer.copy(alpha = 0.24f), amplitude = if (playing) MediaWave else MediaStill,
+                            { play.at }, Modifier.weight(1f), trackColor = c.onPrimaryContainer.copy(alpha = 0.24f), amplitude = if (playing) MediaWave else MediaStill,
                         )
-                        IconButton({ track = (track + 1) % Sample.tracks.size; at = 0f; haptics.performHapticFeedback(HapticFeedbackType.ContextClick) }, IconButtonDefaults.shapes()) {
+                        IconButton({ next(); haptics.performHapticFeedback(HapticFeedbackType.ContextClick) }, IconButtonDefaults.shapes()) {
                             Sym(R.drawable.sym_skip_next_fill, description = "Next")
                         }
                     }
@@ -270,6 +282,8 @@ private fun Modifier.drawFade(color: Color) = drawWithContent {
     drawRect(Brush.horizontalGradient(0f to color, 0.55f to color.copy(alpha = 0f)))
 }
 
+private val HourMinute = DateTimeFormatter.ofPattern("HH:mm")
+
 @Composable
 private fun QuickSettingsApp() {
     val c = MaterialTheme.colorScheme
@@ -280,9 +294,16 @@ private fun QuickSettingsApp() {
     val brightness = rememberSliderState(0.7f)
     val volume = rememberSliderState(0.45f)
     val notices = remember { mutableStateListOf(0, 1, 2, 3) }
+    val play = remember { Playing() }
+    val time by produceState(LocalTime.now()) {
+        while (true) {
+            value = LocalTime.now()
+            delay(60_000 - System.currentTimeMillis() % 60_000)
+        }
+    }
     BackHandler(editing) { editing = false }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottom = LocalNavBar.current
 
     Box(Modifier.fillMaxSize().background(c.surface)) {
         PersonPhoto(1, Modifier.fillMaxSize().blur(36.dp))
@@ -294,8 +315,7 @@ private fun QuickSettingsApp() {
             item(key = "head") {
                 Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     BackButton()
-                    val time = remember { LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")) }
-                    Text(time, Modifier.weight(1f).padding(start = 8.dp), color = c.onSurface, style = MaterialTheme.typography.displaySmallEmphasized)
+                    Text(time.format(HourMinute), Modifier.weight(1f).padding(start = 8.dp), color = c.onSurface, style = MaterialTheme.typography.displaySmallEmphasized)
                     FilledTonalIconToggleButton(
                         editing, { editing = it; haptics.performHapticFeedback(HapticFeedbackType.ContextClick) },
                         IconButtonDefaults.toggleableShapes(), Modifier.size(56.dp, 48.dp),
@@ -323,7 +343,7 @@ private fun QuickSettingsApp() {
                     }
                 }
             }
-            item(key = "media") { Media(Modifier.widthIn(max = 560.dp).padding(vertical = 16.dp)) }
+            item(key = "media") { Media(play, Modifier.widthIn(max = 560.dp).padding(vertical = 16.dp)) }
             itemsIndexed(notices, key = { _, n -> n }) { i, n ->
                 val state = rememberSwipeToDismissBoxState()
                 SwipeToDismissBox(

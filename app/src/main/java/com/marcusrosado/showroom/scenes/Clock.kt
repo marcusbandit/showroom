@@ -1,5 +1,6 @@
 package com.marcusrosado.showroom.scenes
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -107,16 +108,71 @@ private fun textOf(days: Set<Int>): String = when (days) {
     else -> days.sorted().joinToString { DayNames[it] }
 }
 
-/** Both the timer and the stopwatch run on when another page is shown. */
+/** Both the timer and the stopwatch run on when another page is shown, and while the phone sleeps. */
 @Stable
 private class Running {
     var total by mutableFloatStateOf(0f)
+        private set
     var left by mutableFloatStateOf(0f)
+        private set
     var ticking by mutableStateOf(false)
+        private set
     var rounds by mutableIntStateOf(0)
+        private set
     var watch by mutableFloatStateOf(0f)
+        private set
     var watching by mutableStateOf(false)
+        private set
     val laps = mutableStateListOf<Float>()
+
+    // When the timer is done, and when the stopwatch began if its pauses are left out.
+    private var end = 0L
+    private var start = 0L
+
+    fun set(seconds: Float) {
+        total = seconds
+        left = seconds
+    }
+
+    fun clear() {
+        ticking = false
+        set(0f)
+    }
+
+    fun more(seconds: Int) {
+        left += seconds
+        end += seconds * 1000L
+        total = maxOf(total, left)
+    }
+
+    fun tick(on: Boolean) {
+        end = SystemClock.elapsedRealtime() + (left * 1000).toLong()
+        ticking = on
+    }
+
+    fun watch(on: Boolean) {
+        start = SystemClock.elapsedRealtime() - (watch * 1000).toLong()
+        watching = on
+    }
+
+    fun lap() = laps.add(0, watch)
+
+    fun reset() {
+        watch = 0f
+        laps.clear()
+    }
+
+    fun frame() {
+        val now = SystemClock.elapsedRealtime()
+        if (watching) watch = (now - start) / 1000f
+        if (ticking) {
+            left = ((end - now) / 1000f).coerceAtLeast(0f)
+            if (left == 0f) {
+                ticking = false
+                rounds++
+            }
+        }
+    }
 }
 
 @Composable
@@ -125,22 +181,14 @@ private fun ClockApp() {
     val alarms = remember {
         mutableStateListOf(*Sample.alarms.mapIndexed { i, a -> Wake(i, a.time, a.label, daysOf(a.days), i % 2 == 1) }.toTypedArray())
     }
+    var made by remember { mutableIntStateOf(alarms.size) }
     val run = remember { Running() }
     val motion = MaterialTheme.motionScheme
     val haptics = LocalHapticFeedback.current
     BackHandler(page != Page.Clock) { page = Page.Clock }
 
     LaunchedEffect(run.ticking, run.watching) {
-        var last = withFrameNanos { it }
-        while (run.ticking || run.watching) withFrameNanos { at ->
-            val dt = (at - last) / 1e9f
-            last = at
-            if (run.watching) run.watch += dt
-            if (run.ticking) {
-                run.left = (run.left - dt).coerceAtLeast(0f)
-                if (run.left == 0f) { run.ticking = false; run.rounds++ }
-            }
-        }
+        while (run.ticking || run.watching) withFrameNanos { run.frame() }
     }
     LaunchedEffect(run.rounds) {
         if (run.rounds > 0) repeat(3) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); delay(220) }
@@ -190,7 +238,7 @@ private fun ClockApp() {
             title = { TimePickerDialogDefaults.Title(TimePickerDisplayMode.Picker) },
             confirmButton = {
                 TextButton({
-                    alarms.add(0, Wake((alarms.maxOfOrNull { it.id } ?: 0) + 1, "%02d:%02d".format(state.hour, state.minute), "Alarm", emptySet(), true))
+                    alarms.add(0, Wake(made++, "%02d:%02d".format(state.hour, state.minute), "Alarm", emptySet(), true))
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     adding = false
                 }) { Text("Save") }
@@ -248,7 +296,7 @@ private fun Alarms(alarms: MutableList<Wake>) {
                                     }) { Text(name.take(1)) }
                                 }
                             }
-                            FilledTonalButton({ alarms -= a }, shapes = ButtonDefaults.shapes(), modifier = Modifier.align(Alignment.End)) {
+                            FilledTonalButton({ alarms -= a; open = null }, shapes = ButtonDefaults.shapes(), modifier = Modifier.align(Alignment.End)) {
                                 Sym(R.drawable.sym_delete, Modifier.size(ButtonDefaults.IconSize), "Delete")
                             }
                         }
@@ -350,8 +398,6 @@ private fun Timer(run: Running) {
         }
     }
     val chosen by remember { derivedStateOf { hours.selectedOption * 3600 + minutes.selectedOption * 60 + seconds.selectedOption } }
-    fun clear() { run.ticking = false; run.total = 0f; run.left = 0f }
-    BackHandler(set) { clear() }
 
     Box(Modifier.fillMaxSize()) {
         Halves(
@@ -380,7 +426,7 @@ private fun Timer(run: Running) {
                 val done by remember { derivedStateOf { run.total > 0f && run.left == 0f } }
                 ButtonGroup(overflowIndicator = {}, modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(horizontal = 24.dp), expandedRatio = 0.25f) {
                     if (set) customItem({
-                        FilledTonalIconButton({ clear() }, IconButtonDefaults.shapes(), Modifier.weight(1f).height(96.dp).animateWidth(touches[0]), interactionSource = touches[0]) {
+                        FilledTonalIconButton({ run.clear() }, IconButtonDefaults.shapes(), Modifier.weight(1f).height(96.dp).animateWidth(touches[0]), interactionSource = touches[0]) {
                             Sym(R.drawable.sym_close, Modifier.size(32.dp), "Clear")
                         }
                     }, {})
@@ -389,9 +435,8 @@ private fun Timer(run: Running) {
                             run.ticking,
                             {
                                 haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                                if (!set) { run.total = chosen.toFloat(); run.left = run.total }
-                                if (done) run.left = run.total
-                                run.ticking = it
+                                if (!set) run.set(chosen.toFloat()) else if (done) run.set(run.total)
+                                run.tick(it)
                             },
                             IconButtonDefaults.toggleableShapes(IconButtonDefaults.largeRoundShape, IconButtonDefaults.largePressedShape, IconButtonDefaults.largeSquareShape),
                             Modifier.weight(1.8f).height(96.dp).animateWidth(touches[1]), enabled = set || chosen > 0, interactionSource = touches[1],
@@ -405,7 +450,7 @@ private fun Timer(run: Running) {
                     }, {})
                     if (set) customItem({
                         FilledTonalButton(
-                            { run.left += 60f; run.total = maxOf(run.total, run.left); haptics.performHapticFeedback(HapticFeedbackType.ContextClick) },
+                            { run.more(60); haptics.performHapticFeedback(HapticFeedbackType.ContextClick) },
                             shapes = ButtonDefaults.shapesFor(96.dp), modifier = Modifier.weight(1f).height(96.dp).animateWidth(touches[2]),
                             contentPadding = PaddingValues(4.dp), interactionSource = touches[2],
                         ) { Text("+1:00", style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, softWrap = false) }
@@ -488,7 +533,7 @@ private fun Stopwatch(run: Running) {
                             run.watching,
                             {
                                 haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                                run.watching = it
+                                run.watch(it)
                             },
                             IconButtonDefaults.toggleableShapes(IconButtonDefaults.largeRoundShape, IconButtonDefaults.largePressedShape, IconButtonDefaults.largeSquareShape),
                             Modifier.weight(1.8f).height(96.dp).animateWidth(touches[0]), interactionSource = touches[0], colors = strong(),
@@ -498,7 +543,7 @@ private fun Stopwatch(run: Running) {
                         FilledTonalIconButton(
                             {
                                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                if (run.watching) run.laps.add(0, run.watch) else { run.watch = 0f; run.laps.clear() }
+                                if (run.watching) run.lap() else run.reset()
                             },
                             IconButtonDefaults.shapes(), Modifier.weight(1f).height(96.dp).animateWidth(touches[1]),
                             enabled = run.watching || run.watch > 0f, interactionSource = touches[1],

@@ -29,12 +29,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,6 +49,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,8 +78,9 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.scene
-import com.marcusrosado.showroom.ui.LocalBack
 import com.marcusrosado.showroom.ui.FaceSpot
+import com.marcusrosado.showroom.ui.LocalBack
+import com.marcusrosado.showroom.ui.LocalNavBar
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Sym
 import com.marcusrosado.showroom.ui.zoomTo
@@ -119,10 +118,10 @@ private fun Finder(shots: MutableList<Int>, subject: Int, onSubject: (Int) -> Un
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val motion = MaterialTheme.motionScheme
-    var mode by remember { mutableStateOf(Mode.Photo) }
-    var flash by remember { mutableStateOf(true) }
-    var wait by remember { mutableStateOf(false) }
-    var lines by remember { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableStateOf(Mode.Photo) }
+    var flash by rememberSaveable { mutableStateOf(true) }
+    var wait by rememberSaveable { mutableStateOf(false) }
+    var lines by rememberSaveable { mutableStateOf(false) }
     var recording by remember { mutableStateOf(false) }
     var count by remember { mutableIntStateOf(0) }
     val zoom = remember { Animatable(1.35f) }
@@ -172,7 +171,7 @@ private fun Finder(shots: MutableList<Int>, subject: Int, onSubject: (Int) -> Un
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).onGloballyPositioned { places[0] = it },
     ) {
         Halves(
-            below = 212.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+            below = 212.dp + LocalNavBar.current,
             modifier = Modifier.fillMaxSize().statusBarsPadding(),
             wide = 600.dp,
             first = {
@@ -234,7 +233,7 @@ private fun Finder(shots: MutableList<Int>, subject: Int, onSubject: (Int) -> Un
                         Box(
                             Modifier.size(64.dp).onGloballyPositioned { places[2] = it }.graphicsLayer { scaleX = pop.value; scaleY = pop.value }
                                 .clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .clickable(enabled = last != null, role = Role.Button, onClick = onView)
+                                .clickable(enabled = last != null && !recording, role = Role.Button, onClick = onView)
                                 .semantics { contentDescription = "Last photo" },
                             Alignment.Center,
                         ) {

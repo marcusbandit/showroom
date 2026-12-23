@@ -37,7 +37,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,15 +64,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
@@ -122,8 +128,11 @@ private fun CallApp() {
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
         val low = maxHeight < 520.dp || maxHeight < 700.dp && maxWidth > 440.dp
-        val face = minOf(maxWidth * if (low) 0.36f else 0.72f, maxHeight * if (low) 0.62f else 0.34f, 340.dp)
         val density = LocalDensity.current
+        // Between the top of the screen and the name, however tall the name and the buttons are.
+        var panel by remember { mutableIntStateOf(0) }
+        val free = if (low) Dp.Infinity else maxHeight * 0.92f - 72.dp - with(density) { panel.toDp() }
+        val face = minOf(minOf(maxWidth * if (low) 0.36f else 0.72f, maxHeight * if (low) 0.62f else 0.34f, 340.dp), free).coerceAtLeast(96.dp)
         val spot = with(density) {
             Offset((maxWidth * if (low) 0.2f else 0.5f).toPx(), (if (low) maxHeight * 0.52f else maxHeight * 0.08f + 56.dp + face / 2).toPx())
         }
@@ -177,15 +186,16 @@ private fun CallApp() {
         }
 
         Column(
-            Modifier.align(if (low) Alignment.CenterEnd else Alignment.BottomCenter)
+            Modifier.align(if (low) Alignment.CenterEnd else Alignment.BottomCenter).onSizeChanged { panel = it.height }
                 .widthIn(max = if (low) maxWidth * 0.6f else 560.dp).fillMaxWidth().navigationBarsPadding()
                 .padding(horizontal = if (low) 12.dp else 24.dp, vertical = if (low) 8.dp else 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             AnimatedContent(who, label = "name") {
+                val style = if (low) MaterialTheme.typography.headlineLargeEmphasized else MaterialTheme.typography.displayMediumEmphasized
                 Text(
-                    Sample.people[it % Sample.people.size].name, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = c.onSurface,
-                    style = if (low) MaterialTheme.typography.headlineLargeEmphasized else MaterialTheme.typography.displayMediumEmphasized,
+                    Sample.people[it % Sample.people.size].name, Modifier.fillMaxWidth(), color = c.onSurface, maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(20.sp, style.fontSize, 1.sp), style = style.copy(textAlign = TextAlign.Center),
                 )
             }
             AnimatedVisibility(line != Line.Ringing) {
@@ -299,7 +309,12 @@ private fun Answer(onAnswer: () -> Unit, onDecline: () -> Unit) {
                 .drawBehind { drawRect(if (far() >= 0f) lerp(c.primaryContainer, c.primary, far()) else lerp(c.primaryContainer, c.error, -far())) },
             Alignment.Center,
         ) {
-            Sym(R.drawable.sym_call_fill, Modifier.size(38.dp).graphicsLayer { rotationZ = (-far()).coerceAtLeast(0f) * 135f }, tint = c.onPrimaryContainer)
+            Icon(
+                painterResource(R.drawable.sym_call_fill),
+                tint = { lerp(c.onPrimaryContainer, if (far() >= 0f) c.onPrimary else c.onError, far().absoluteValue) },
+                contentDescription = null,
+                modifier = Modifier.size(38.dp).graphicsLayer { rotationZ = (-far()).coerceAtLeast(0f) * 135f },
+            )
         }
     }
 }

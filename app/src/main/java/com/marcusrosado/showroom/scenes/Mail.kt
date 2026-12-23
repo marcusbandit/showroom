@@ -150,7 +150,7 @@ private fun SharedTransitionScope.Inbox(
 ) {
     val motion = MaterialTheme.motionScheme
     val focus = LocalFocusManager.current
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     val shown = box.filter { l -> Sample.mails[l.mail].run { listOf(from, subject, snippet).any { it.contains(query.trim(), ignoreCase = true) } } }
     BackHandler(query.isNotEmpty()) { query = ""; focus.clearFocus() }
 

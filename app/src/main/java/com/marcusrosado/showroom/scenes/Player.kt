@@ -24,12 +24,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -69,11 +66,13 @@ import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Sample
 import com.marcusrosado.showroom.scene
 import com.marcusrosado.showroom.ui.BackButton
+import com.marcusrosado.showroom.ui.LocalNavBar
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Sym
 import com.marcusrosado.showroom.ui.quietClick
 import kotlin.math.absoluteValue
 import kotlin.math.ceil
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Every track has a side of the palette of its own. */
@@ -143,7 +142,7 @@ private fun PlayerApp() {
                     angle += ((ceil(angle / 90f) * 90f - angle) * dt * 6f).coerceAtLeast(dt * 4f)
                 }
             }
-            if (position >= Sample.tracks[order[now]].seconds) { if (again) position = 0f else go(now + 1) }
+            if (!scrubbing && position >= Sample.tracks[order[now]].seconds) { if (again) position = 0f else go(now + 1) }
         }
     }
 
@@ -159,14 +158,16 @@ private fun PlayerApp() {
         }
     }
     LaunchedEffect(now) {
-        if (!byHand && pager.currentPage != now) pager.animateScrollToPage(now, animationSpec = motion.defaultSpatialSpec())
+        // A finger on the cover goes first, wherever it ends up.
+        snapshotFlow { pager.isScrollInProgress }.first { !it }
+        if (pager.currentPage != now) pager.animateScrollToPage(now, animationSpec = motion.defaultSpatialSpec())
     }
 
     val sheet = rememberBottomSheetScaffoldState()
     BackHandler(sheet.bottomSheetState.targetValue == SheetValue.Expanded) {
         scope.launch { sheet.bottomSheetState.partialExpand() }
     }
-    val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val nav = LocalNavBar.current
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val short = maxHeight < 560.dp

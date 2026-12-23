@@ -87,8 +87,8 @@ private class Message(val id: Int, val mine: Boolean, val text: String, val phot
 }
 
 private val Reactions = listOf(
-    R.drawable.sym_favorite_fill, R.drawable.sym_thumb_up_fill, R.drawable.sym_sentiment_very_satisfied_fill,
-    R.drawable.sym_celebration_fill, R.drawable.sym_local_fire_department_fill,
+    R.drawable.sym_favorite_fill to "Love", R.drawable.sym_thumb_up_fill to "Like", R.drawable.sym_sentiment_very_satisfied_fill to "Laugh",
+    R.drawable.sym_celebration_fill to "Celebrate", R.drawable.sym_local_fire_department_fill to "Fire",
 )
 
 private const val Friend = 2
@@ -273,7 +273,7 @@ private fun Bubble(
                 true, Modifier.padding(bottom = 8.dp, start = if (m.mine) 0.dp else 40.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
-                Reactions.forEachIndexed { i, icon ->
+                Reactions.forEachIndexed { i, (icon, name) ->
                     val pop = remember { Animatable(0f) }
                     val spec = motion.defaultSpatialSpec<Float>()
                     LaunchedEffect(Unit) { delay(40L * i); pop.animateTo(1f, spec) }
@@ -281,7 +281,7 @@ private fun Bubble(
                         m.reaction == i, { onReact(i) },
                         Modifier.weight(1f, fill = false).graphicsLayer { scaleX = pop.value; scaleY = pop.value },
                         colors = IconButtonDefaults.iconToggleButtonColors(checkedContentColor = c.primary),
-                    ) { Sym(icon) }
+                    ) { Sym(icon, description = name) }
                 }
             }
         }
@@ -314,7 +314,7 @@ private fun Bubble(
                             Modifier.size(32.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(c.surface).padding(2.dp)
                                 .clip(MaterialShapes.Cookie9Sided.toShape()).background(c.tertiaryContainer),
                             Alignment.Center,
-                        ) { Sym(Reactions[r], Modifier.size(16.dp), tint = c.onTertiaryContainer) }
+                        ) { Sym(Reactions[r].first, Modifier.size(16.dp), Reactions[r].second, c.onTertiaryContainer) }
                     }
                 }
             }
