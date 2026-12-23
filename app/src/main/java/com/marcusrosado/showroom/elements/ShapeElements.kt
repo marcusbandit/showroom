@@ -16,7 +16,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -149,10 +151,10 @@ internal class ShapeTrail(first: RoundedPolygon) {
     val steps: Float get() = spot.value
 
     suspend fun go(to: RoundedPolygon, spec: AnimationSpec<Float> = ShapeSpring) {
-        if (!spot.isRunning) {
-            base += morphs.size
-            morphs.clear()
-        }
+        // Only what the spring is past can go. A morph that was stopped halfway is still where it goes on from.
+        val passed = (floor(spot.value).toInt() - base).coerceIn(0, morphs.size)
+        morphs.subList(0, passed).clear()
+        base += passed
         morphs += Morph(shape, to)
         shape = to
         spot.animateTo((base + morphs.size).toFloat(), spec)
@@ -195,6 +197,17 @@ internal suspend fun PointerInputScope.finger(move: (Offset?) -> Unit) = awaitEa
     val down = awaitFirstDown()
     move(down.position)
     drag(down.id) { it.consume(); move(it.position) }
+    move(null)
+}
+
+/** The same for what only cares how far across the finger is. Up and down still scrolls the page. */
+internal suspend fun PointerInputScope.fingerAcross(move: (Offset?) -> Unit) = awaitEachGesture {
+    val down = awaitFirstDown()
+    move(down.position)
+    awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }?.let { start ->
+        move(start.position)
+        horizontalDrag(start.id) { it.consume(); move(it.position) }
+    }
     move(null)
 }
 
@@ -600,7 +613,7 @@ private val CornerScale = element(
         Flow(gap = 14.dp) { corners().forEachIndexed { i, c -> CornerBlock(c, ink(i)) } }
     }
     specimen("CornerBasedShape", "RoundedCornerShape") { CornerDial() }
-    specimen("CornerBasedShape.copy", "RoundedCornerShape", "topStart", "bottomEnd") {
+    specimen("RoundedCornerShape", "topStart", "bottomEnd") {
         Flow {
             UnevenBlock(listOf(28.dp, 28.dp, 28.dp, 4.dp), ink(0))
             UnevenBlock(listOf(48.dp, 4.dp, 48.dp, 4.dp), ink(1))
@@ -775,7 +788,7 @@ private val ShapeMorph = element(
 ) {
     specimen("Morph", "Morph.toPath", bleed = true) { MorphBench() }
     specimen("startAngle", "PathMeasure") { StartAngle() }
-    specimen("Morph.asCubics", "forEachCubic", "Cubic") { Cubics() }
+    specimen("Morph.forEachCubic", "Cubic") { Cubics() }
 }
 
 /** Walks through [shapes] for ever, one about every 650 ms at a [pace] of 1. */

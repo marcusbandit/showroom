@@ -268,7 +268,7 @@ private val ButtonGroups = element(
             listOf(0f, 0.15f, 0.5f, 1f).forEach { ratio ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Tag("$ratio", Modifier.width(40.dp))
-                    SqueezeRow(ButtonDefaults.MediumContainerHeight, ratio = ratio, limit = 48.dp)
+                    SqueezeRow(ButtonDefaults.MediumContainerHeight, ratio = ratio, limit = 120.dp)
                 }
             }
         }
@@ -1168,7 +1168,7 @@ private val Toolbars = element(
             People()
             VerticalFloatingToolbar(
                 expanded = open,
-                floatingActionButton = { BarFab(false, R.drawable.sym_edit, "Edit") { open = !open } },
+                floatingActionButton = { BarFab(false, if (open) R.drawable.sym_close else R.drawable.sym_edit, if (open) "Collapse" else "Expand") { open = !open } },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(FloatingToolbarDefaults.ScreenOffset),
             ) { BarMarks(false) }
         }

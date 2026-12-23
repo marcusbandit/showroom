@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.overscroll
@@ -868,7 +869,7 @@ private fun Modifier.stretchHere(effect: OverscrollEffect): Modifier {
 private fun StretchList() {
     val effect = rememberOverscrollEffect()
     LazyColumn(
-        Modifier.fillMaxWidth().height(340.dp).then(if (effect != null) Modifier.stretchHere(effect) else Modifier),
+        Modifier.fillMaxWidth().height(240.dp).then(if (effect != null) Modifier.stretchHere(effect) else Modifier),
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         overscrollEffect = null,
@@ -946,6 +947,7 @@ private fun PhotoGrowsHere() {
     val transition = rememberTransition(state, label = "photo")
     val scope = rememberCoroutineScope()
     val motion = MaterialTheme.motionScheme
+    val grid = rememberLazyGridState()
     val open = state.targetState != null || state.currentState != null
     PredictiveBackHandler(open) { progress ->
         try {
@@ -963,7 +965,7 @@ private fun PhotoGrowsHere() {
         ) { person ->
             if (person == null) {
                 LazyVerticalGrid(
-                    GridCells.Adaptive(96.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
+                    GridCells.Adaptive(96.dp), Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(18) { i ->
@@ -1527,7 +1529,7 @@ private val ContentChange = element(
             ) { Text(Sample.filters[it], style = MaterialTheme.typography.headlineSmallEmphasized, softWrap = false) }
         }
     }
-    specimen("contentKey", "FilledIconToggleButton") {
+    specimen("scaleIn", "scaleOut", "FilledIconToggleButton") {
         val motion = MaterialTheme.motionScheme
         Flow(gap = 16.dp) {
             listOf(
@@ -2214,11 +2216,18 @@ private fun PinchPhoto() {
         scope.launch { turn.animateTo((turn.value / 360f).roundToInt() * 360f, back) }
         scope.launch { pan.animateTo(Offset.Zero, spring(0.6f, 260f)) }
     }
+    var room by remember { mutableStateOf(IntSize.Zero) }
     LaunchedEffect(state.isTransformInProgress) {
-        if (!state.isTransformInProgress && zoom.value < 1.02f) home()
+        if (state.isTransformInProgress) return@LaunchedEffect
+        if (zoom.value < 1.02f) return@LaunchedEffect home()
+        // Let go of further out than its own edge, it comes back to the edge.
+        val x = room.width * (zoom.value - 1f) / 2
+        val y = room.height * (zoom.value - 1f) / 2
+        val at = pan.value
+        pan.animateTo(Offset(at.x.coerceIn(-x, x), at.y.coerceIn(-y, y)), spring(0.8f, 260f))
     }
     Box(
-        Modifier.fillMaxWidth().height(380.dp).clipToBounds()
+        Modifier.fillMaxWidth().height(380.dp).onSizeChanged { room = it }.clipToBounds()
             .transformable(state, canPan = { zoom.value > 1.02f })
             .pointerInput(Unit) {
                 detectTapGestures(
@@ -2330,8 +2339,9 @@ private fun HoldShape() {
                         fill.animateTo(1f, tween(((1f - fill.value) * 900).toInt(), easing = LinearEasing))
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         val to = shapes[count++ % shapes.size]
-                        launch { trail.go(to) }
-                        launch { squash.animateTo(1f, spring(0.3f, 380f)) }
+                        // These two run to their end even when the next press stops the rest.
+                        scope.launch { trail.go(to) }
+                        scope.launch { squash.animateTo(1f, spring(0.3f, 380f)) }
                         fill.animateTo(0f, tween(420, easing = EaseOutCubic))
                     }
                     tryAwaitRelease()
@@ -2392,7 +2402,7 @@ private val Gestures = element(
 ) {
     specimen("transformable", "rememberTransformableState", "pinch", bleed = true) { PinchPhoto() }
     specimen("onDoubleTap", "detectTapGestures") { DoubleTapHeart() }
-    specimen("onLongPress", "tryAwaitRelease", "detectTapGestures") { HoldShape() }
+    specimen("tryAwaitRelease", "onPress", "detectTapGestures") { HoldShape() }
 }
 
 val DelightElements = listOf(RippleElement, Haptics, Parallax, PagerElement, Gestures)

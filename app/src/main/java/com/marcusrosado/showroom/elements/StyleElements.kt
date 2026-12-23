@@ -250,7 +250,7 @@ private fun ToneStrip(palette: Palette) {
     Column(Modifier.widthIn(max = 620.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         Row(
             Modifier.fillMaxWidth().height(96.dp).pointerInput(Unit) {
-                finger { at -> if (at != null) open = (at.x / size.width * Tones.size).toInt().coerceIn(0, Tones.lastIndex) }
+                fingerAcross { at -> if (at != null) open = (at.x / size.width * Tones.size).toInt().coerceIn(0, Tones.lastIndex) }
             },
             Arrangement.spacedBy(3.dp),
         ) {
@@ -493,7 +493,7 @@ private fun TouchWord(word: String, size: Float) {
     var width by remember { mutableFloatStateOf(1f) }
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 120.dp).pointerInput(Unit) { finger { touch = it; width = this.size.width.toFloat() } }
+        Modifier.fillMaxWidth().heightIn(min = 120.dp).pointerInput(Unit) { fingerAcross { touch = it; width = this.size.width.toFloat() } }
             .clearAndSetSemantics { contentDescription = word },
         Arrangement.Center, Alignment.CenterVertically,
     ) {
@@ -781,7 +781,7 @@ private val Icons = element(
         }
     }
     specimen("Modifier.size", "smallIconSize", "mediumIconSize", "largeIconSize") {
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.widthIn(max = 300.dp).fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
             listOf(20, 24, 32, 40, 64).forEach { dp ->
                 Stack(gap = 8.dp) {
                     Sym(R.drawable.sym_mood, Modifier.size(dp.dp), "Mood", MaterialTheme.colorScheme.tertiary)

@@ -15,6 +15,8 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -38,8 +40,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -62,6 +64,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -682,8 +685,15 @@ private val Sliders = element(
             }
         }
     }
-    specimen("SliderDefaults.Thumb") {
+    specimen("SliderDefaults.Thumb", "thumbSize", "thumb") {
         Stack(ColumnWidth, gap = 24.dp) {
+            val own = rememberSliderState(0.35f)
+            val touch = remember { MutableInteractionSource() }
+            val tint = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.tertiary, activeTrackColor = MaterialTheme.colorScheme.tertiary)
+            Slider(
+                own, { own.value = it }, colors = tint, interactionSource = touch,
+                thumb = { SliderDefaults.Thumb(touch, colors = tint, thumbSize = DpSize(12.dp, 56.dp)) },
+            )
             Roller()
             val who = rememberSliderState(2f, steps = 6, trackRange = 0f..7f)
             Slider(
@@ -1190,22 +1200,35 @@ private val TimePickers = element(
     }
 }
 
+/** A wheel that rolls on past its end. Told an option by number, it would go back through all the others. */
+private class Wheel(private val pager: PagerState, count: Int) {
+    val state = ScrollFieldState(pager, count)
+
+    suspend fun roll(by: Int) = pager.animateScrollToPage(pager.currentPage + by)
+}
+
+@Composable
+private fun rememberWheel(count: Int, index: Int): Wheel {
+    val pager = rememberPagerState(count * 10_000 + index) { Int.MAX_VALUE }
+    return remember(pager) { Wheel(pager, count) }
+}
+
 private val ScrollFields = element(
     name = "Scroll field",
     icon = R.drawable.sym_swipe_vertical,
     keywords = "wheel number picker spinner timer countdown",
     tile = {
-        val minutes = rememberScrollFieldState(60, 7)
-        val seconds = rememberScrollFieldState(60, 24)
+        val minutes = rememberWheel(60, 7)
+        val seconds = rememberWheel(60, 24)
         LaunchedEffect(beat) {
             if (beat == 0) return@LaunchedEffect
-            if (beat % 3 == 0) launch { minutes.animateScrollToOption((minutes.selectedOption + 1) % 60) }
-            seconds.animateScrollToOption((seconds.selectedOption + 1) % 60)
+            if (beat % 3 == 0) launch { minutes.roll(1) }
+            seconds.roll(1)
         }
         Shrink(0.8f) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
-                ScrollField(minutes, null, Modifier.weight(1f).height(ScrollFieldDefaults.ScrollFieldHeight))
-                ScrollField(seconds, null, Modifier.weight(1f).height(ScrollFieldDefaults.ScrollFieldHeight))
+                ScrollField(minutes.state, null, Modifier.weight(1f).height(ScrollFieldDefaults.ScrollFieldHeight))
+                ScrollField(seconds.state, null, Modifier.weight(1f).height(ScrollFieldDefaults.ScrollFieldHeight))
             }
         }
     },
@@ -1249,26 +1272,26 @@ private val ScrollFields = element(
 
 @Composable
 private fun Countdown() {
-    val minutes = rememberScrollFieldState(60, 1)
-    val seconds = rememberScrollFieldState(60, 30)
+    val minutes = rememberWheel(60, 1)
+    val seconds = rememberWheel(60, 30)
+    val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(false) }
     LaunchedEffect(running) {
         while (running) {
             delay(1000)
-            val m = minutes.selectedOption
-            val s = seconds.selectedOption
-            if (m == 0 && s == 0) { running = false; break }
-            // On their own, since a finger on a field cancels its scroll and must not stop the clock.
-            launch { seconds.animateScrollToOption((s + 59) % 60) }
-            if (s == 0) launch { minutes.animateScrollToOption(m - 1) }
+            val s = seconds.state.selectedOption
+            if (minutes.state.selectedOption == 0 && s == 0) { running = false; break }
+            // On their own: a finger on a wheel must not stop the clock, and a pause must not stop a wheel halfway.
+            scope.launch { seconds.roll(-1) }
+            if (s == 0) scope.launch { minutes.roll(-1) }
         }
     }
     Stack(gap = 20.dp) {
         Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             val field = Modifier.size(108.dp, 160.dp)
-            ScrollField(minutes, "Minutes", field)
+            ScrollField(minutes.state, "Minutes", field)
             Text(":", style = MaterialTheme.typography.displayMediumEmphasized)
-            ScrollField(seconds, "Seconds", field)
+            ScrollField(seconds.state, "Seconds", field)
         }
         FilledIconToggleButton(
             running, { running = it }, shapes = IconButtonDefaults.toggleableShapes(), modifier = Modifier.size(96.dp, 56.dp),

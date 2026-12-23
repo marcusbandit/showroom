@@ -80,7 +80,7 @@ private fun Dial(value: Float, range: ClosedFloatingPointRange<Float> = 0f..1f, 
     Slider(value, onChange, Modifier.widthIn(max = 420.dp), valueRange = range)
 
 @Composable
-private fun MailRow(mail: Mail, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) = ListItem(
+internal fun MailRow(mail: Mail, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) = ListItem(
     modifier,
     leadingContent = {
         val person = Sample.people.indexOfFirst { it.name == mail.from }

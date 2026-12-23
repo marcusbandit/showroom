@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -489,7 +490,9 @@ private fun Searching(
         SearchBarDefaults.InputField(
             textFieldState = query,
             searchBarState = state,
-            onSearch = { find(it).firstOrNull()?.let(pick) },
+            onSearch = {
+                if (it.isBlank()) scope.launch { state.animateToCollapsed() } else find(it).firstOrNull()?.let(pick)
+            },
             placeholder = { Text("Search") },
             leadingIcon = {
                 if (state.currentValue == SearchBarValue.Expanded) {
@@ -509,13 +512,7 @@ private fun Searching(
 @Composable
 private fun Inbox(modifier: Modifier = Modifier, top: Dp = 0.dp) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(top = top, bottom = 16.dp)) {
-        itemsIndexed(Sample.mails + Sample.mails) { i, mail ->
-            ListItem(
-                leadingContent = { Portrait(i, 40.dp) },
-                supportingContent = { Text(mail.subject, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-            ) { Text(mail.from, maxLines = 1) }
-        }
+        items(Sample.mails + Sample.mails) { MailRow(it) }
     }
 }
 
@@ -524,7 +521,7 @@ private fun Inbox(modifier: Modifier = Modifier, top: Dp = 0.dp) {
 @Composable
 private fun FlagField(query: TextFieldState, expanded: Boolean, onExpanded: (Boolean) -> Unit) = SearchBarDefaults.InputField(
     state = query,
-    onSearch = { find(it).firstOrNull()?.let { hit -> query.setTextAndPlaceCursorAtEnd(hit.title) }; onExpanded(false) },
+    onSearch = { if (it.isNotBlank()) find(it).firstOrNull()?.let { hit -> query.setTextAndPlaceCursorAtEnd(hit.title) }; onExpanded(false) },
     expanded = expanded,
     onExpandedChange = onExpanded,
     placeholder = { Text("Search") },

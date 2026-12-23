@@ -456,7 +456,7 @@ private val BottomBars = element(
                     containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer,
                     horizontalArrangement = ways[way].second, windowInsets = WindowInsets(0),
                 ) {
-                    Marks.forEach { (icon, fill, label) ->
+                    Marks.take(3).forEach { (icon, fill, label) ->
                         MarkButton(icon, fill, label, Modifier.animateBounds(this@LookaheadScope, boundsTransform = { _, _ -> motion }))
                     }
                 }
@@ -1073,6 +1073,7 @@ private val Panes = element(
     specimen("ThreePaneScaffoldValue", "AnimatedPane", "PaneAdaptedValue", bleed = true) {
         var at by remember { mutableIntStateOf(4) }
         var view by remember { mutableIntStateOf(1) }
+        var entered by remember { mutableStateOf(false) }
         val value = when (view) {
             0 -> ThreePaneScaffoldValue(Gone, Shown, Gone)
             1 -> ThreePaneScaffoldValue(Shown, Shown, Gone)
@@ -1081,16 +1082,17 @@ private val Panes = element(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             MiniScreen(420.dp) {
-                BackHandler(view != 1) { view = 1 }
+                // Only a contact opened from the list alone has a list to go back to.
+                BackHandler(entered) { entered = false; view = 0 }
                 ListDetailPaneScaffold(
                     directive = TwoPanes,
                     value = value,
-                    listPane = { AnimatedPane { ContactList(at) { at = it; if (view == 0) view = 2 } } },
+                    listPane = { AnimatedPane { ContactList(at) { at = it; if (view == 0) { view = 2; entered = true } } } },
                     detailPane = { AnimatedPane { Contact(at) } },
                     extraPane = { AnimatedPane { PhotoGrid(at + 1) { at = it.mod(Sample.people.size) } } },
                 )
             }
-            Choices(listOf("List", "Both", "Detail", "Extra"), view) { view = it }
+            Choices(listOf("List", "Both", "Detail", "Extra"), view) { view = it; entered = false }
         }
     }
     specimen("SupportingPaneScaffold", "PaneAdaptedValue.Reflowed", "VerticalDragHandle", bleed = true) {

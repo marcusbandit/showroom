@@ -1038,7 +1038,9 @@ private fun Inbox() {
         snackbarHost = { SnackbarHost(snackbars) },
         floatingActionButton = {
             FloatingActionButton({
-                val next = Sample.mails.indices.firstOrNull { it !in here } ?: return@FloatingActionButton
+                // With all of them here, the last one comes back up.
+                val next = Sample.mails.indices.firstOrNull { it !in here } ?: here.last()
+                here.remove(next)
                 saved = false
                 here.add(0, next)
                 scope.launch { list.animateScrollToItem(0) }
