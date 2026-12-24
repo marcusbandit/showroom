@@ -11,11 +11,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.marcusrosado.showroom.data.ColorStore
 import com.marcusrosado.showroom.data.People
+import com.marcusrosado.showroom.data.Updates
 import com.marcusrosado.showroom.ui.App
 
 class ShowroomApp : Application() {
     val colors by lazy { ColorStore(this) }
     val people by lazy { People(this) }
+    val updates by lazy { Updates(this) }
 }
 
 class MainActivity : ComponentActivity() {
@@ -27,7 +29,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as ShowroomApp
         if (savedInstanceState == null) wanted = intent.getStringExtra("open")
-        setContent { App(app.colors, app.people, wanted) { wanted = null } }
+        setContent { App(app.colors, app.people, app.updates, wanted) { wanted = null } }
     }
 
     override fun onNewIntent(intent: Intent) {

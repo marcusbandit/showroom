@@ -15,19 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -53,15 +48,11 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,21 +81,8 @@ fun ColorSheet(colors: ColorStore, seam: Seam?, onDismiss: () -> Unit) {
     val current = MaterialTheme.colorScheme.primary
     val dark = choice.isDark()
 
-    // On a bent phone it keeps to one half: under the crease, or on the list's side of it.
-    val window = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
-    val low = seam?.takeIf { !it.vertical }?.let { with(density) { (window.height - it.bounds.bottom).toDp() } - 56.dp } ?: Dp.Infinity
-    val side = seam?.takeIf { it.vertical }?.bounds?.left
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.offset { IntOffset(if (side != null) (side - window.width) / 2 else 0, 0) },
-        sheetMaxWidth = minOf(BottomSheetDefaults.SheetMaxWidth, side?.let { with(density) { it.toDp() } } ?: Dp.Infinity),
-        scrimColor = Color.Transparent,
-    ) {
-        Column(
-            Modifier.heightIn(max = low).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
+    BottomSheet(seam, onDismiss, scrim = Color.Transparent) {
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                 Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),

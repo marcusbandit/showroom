@@ -23,7 +23,9 @@ import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,13 +38,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.marcusrosado.showroom.Catalog
 import com.marcusrosado.showroom.Element
 import com.marcusrosado.showroom.Tab
 import com.marcusrosado.showroom.data.ColorStore
 import com.marcusrosado.showroom.data.People
+import com.marcusrosado.showroom.data.Updates
 
 /** How the browser shows a tab. */
 enum class Look { Gallery, List }
@@ -51,7 +57,7 @@ enum class Look { Gallery, List }
 data class Pick(val element: Element, val specimen: String? = null, val from: Rect? = null)
 
 @Composable
-fun App(colors: ColorStore, people: People, wanted: String?, onOpened: () -> Unit) {
+fun App(colors: ColorStore, people: People, updates: Updates, wanted: String?, onOpened: () -> Unit) {
     val choice by colors.choice.collectAsStateWithLifecycle()
     val shots by people.shots.collectAsStateWithLifecycle()
 
@@ -60,6 +66,8 @@ fun App(colors: ColorStore, people: People, wanted: String?, onOpened: () -> Uni
         people.refresh()
         onPauseOrDispose { }
     }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(updates, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { updates.keepLooking() } }
     var asked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!asked && !people.allowed) ask.launch(People.Permissions)
@@ -68,7 +76,7 @@ fun App(colors: ColorStore, people: People, wanted: String?, onOpened: () -> Uni
 
     ShowroomTheme(choice) {
         CompositionLocalProvider(LocalPeople provides shots) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.page) { Rooms(colors, wanted, onOpened) }
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.page) { Rooms(colors, updates, wanted, onOpened) }
         }
     }
 }
@@ -76,17 +84,28 @@ fun App(colors: ColorStore, people: People, wanted: String?, onOpened: () -> Uni
 private val PicksSaver: Saver<androidx.compose.runtime.snapshots.SnapshotStateMap<Tab, String>, Any> = listSaver(
     save = { map -> map.flatMap { listOf(it.key.name, it.value) } },
     restore = { flat ->
-        mutableStateMapOf<Tab, String>().apply { flat.chunked(2).forEach { put(Tab.valueOf(it[0]), it[1]) } }
+        mutableStateMapOf<Tab, String>().apply { flat.chunked(2).forEach { (tab, id) -> tabNamed(tab)?.let { put(it, id) } } }
     },
 )
 
+// Android hands what an older version saved to the version that replaced it, so a tab is kept by
+// name: one that is gone would crash the app as an enum.
+private val TabSaver: Saver<MutableState<Tab>, String> = Saver(
+    save = { it.value.name },
+    restore = { mutableStateOf(tabNamed(it) ?: Tab.entries.first()) },
+)
+
+private fun tabNamed(name: String): Tab? = Tab.entries.firstOrNull { it.name == name }
+
 @Composable
-private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
+private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpened: () -> Unit) {
     val plan = rememberPlan()
-    var tab by rememberSaveable { mutableStateOf(Tab.Components) }
+    var tab by rememberSaveable(saver = TabSaver) { mutableStateOf(Tab.Components) }
     var open by rememberSaveable { mutableStateOf(false) }
     var look by rememberSaveable { mutableStateOf(Look.Gallery) }
     var coloring by rememberSaveable { mutableStateOf(false) }
+    var about by rememberSaveable { mutableStateOf(false) }
+    val offer by updates.offer.collectAsStateWithLifecycle()
     val picks = rememberSaveable(saver = PicksSaver) { mutableStateMapOf() }
     var focus by remember { mutableStateOf<String?>(null) }
     var origin by remember { mutableStateOf<Rect?>(null) }
@@ -167,7 +186,7 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
                 },
                 label = "tab",
             ) { t ->
-                pages.SaveableStateProvider(t) {
+                pages.SaveableStateProvider(t.name) {
                     Browser(
                         tab = t,
                         look = look,
@@ -180,6 +199,7 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
                         onFollowed = { follow = null },
                         onPick = pick,
                         onColors = { coloring = true },
+                        onAbout = { about = true },
                     )
                 }
             }
@@ -214,4 +234,16 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
     )
 
     if (coloring) ColorSheet(colors, plan.seam, onDismiss = { coloring = false })
+    if (about) About(updates, plan.seam, onDismiss = { about = false })
+
+    // A sheet has a window of its own, over the page an update opens.
+    LaunchedEffect(offer?.release) { if (offer != null) { coloring = false; about = false } }
+    // Skipping empties the offer at once, and the page still has to draw itself on its way out.
+    var last by remember { mutableStateOf(offer) }
+    if (offer != null) last = offer
+    last?.let { shownOffer ->
+        key(shownOffer.release.version) {
+            Overlay(origin = null, onClosed = { updates.notNow(); last = null }) { UpdatePage(shownOffer, updates, plan.seam) }
+        }
+    }
 }

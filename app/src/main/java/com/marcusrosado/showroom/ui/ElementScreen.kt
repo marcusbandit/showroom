@@ -1,6 +1,5 @@
 package com.marcusrosado.showroom.ui
 
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,18 +39,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,8 +57,6 @@ import com.marcusrosado.showroom.Catalog
 import com.marcusrosado.showroom.Element
 import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Specimen
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 private val StageShape = RoundedCornerShape(28.dp)
 private val PreviewHeight = 340.dp
@@ -148,45 +141,14 @@ fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () ->
 
 /** A [Specimen.screen] over the whole pane, where up and down belong to it alone. */
 @Composable
-private fun Opened(specimen: Specimen, origin: Rect?, onClosed: () -> Unit) {
-    val shown = remember { Animatable(0f) }
-    var drift by remember { mutableFloatStateOf(0f) }
-    var closing by remember { mutableStateOf(false) }
-    val motion = MaterialTheme.motionScheme
-    val scope = rememberCoroutineScope()
-    val closed by rememberUpdatedState(onClosed)
-    LaunchedEffect(closing) {
-        shown.animateTo(if (closing) 0f else 1f, if (closing) motion.fastSpatialSpec() else motion.defaultSpatialSpec())
-        if (closing) closed()
-    }
-    PredictiveBackHandler(enabled = !closing) { events ->
-        try {
-            events.collect { e ->
-                shown.snapTo(1f - 0.14f * e.progress)
-                drift = (if (e.swipeEdge == 0) 1f else -1f) * e.progress
-            }
-            closing = true
-        } catch (e: CancellationException) {
-            scope.launch { shown.animateTo(1f, motion.defaultSpatialSpec()) }
-            throw e
-        } finally {
-            drift = 0f
-        }
-    }
-    CompositionLocalProvider(LocalBack provides { closing = true }) {
-        Surface(
-            Modifier.fillMaxSize().graphicsLayer { growFrom(origin, shown.value, drift) },
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            if (specimen.ownBar) {
-                Box(Modifier.fillMaxSize(), content = specimen.content)
-            } else {
-                Scaffold(topBar = { TopAppBar({ Text(specimen.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton() }) }) { inner ->
-                    // Only the top is taken. What is at the bottom runs under the phone's own bar, as in any app.
-                    val top = PaddingValues(top = inner.calculateTopPadding())
-                    Box(Modifier.fillMaxSize().padding(top).consumeWindowInsets(top).clipToBounds(), content = specimen.content)
-                }
-            }
+private fun Opened(specimen: Specimen, origin: Rect?, onClosed: () -> Unit) = Overlay(origin, onClosed) {
+    if (specimen.ownBar) {
+        Box(Modifier.fillMaxSize(), content = specimen.content)
+    } else {
+        Scaffold(topBar = { TopAppBar({ Text(specimen.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton() }) }) { inner ->
+            // Only the top is taken. What is at the bottom runs under the phone's own bar, as in any app.
+            val top = PaddingValues(top = inner.calculateTopPadding())
+            Box(Modifier.fillMaxSize().padding(top).consumeWindowInsets(top).clipToBounds(), content = specimen.content)
         }
     }
 }
