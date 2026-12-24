@@ -23,6 +23,7 @@ import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -83,14 +84,23 @@ fun App(colors: ColorStore, people: People, updates: Updates, wanted: String?, o
 private val PicksSaver: Saver<androidx.compose.runtime.snapshots.SnapshotStateMap<Tab, String>, Any> = listSaver(
     save = { map -> map.flatMap { listOf(it.key.name, it.value) } },
     restore = { flat ->
-        mutableStateMapOf<Tab, String>().apply { flat.chunked(2).forEach { put(Tab.valueOf(it[0]), it[1]) } }
+        mutableStateMapOf<Tab, String>().apply { flat.chunked(2).forEach { (tab, id) -> tabNamed(tab)?.let { put(it, id) } } }
     },
 )
+
+// Android hands what an older version saved to the version that replaced it, so a tab is kept by
+// name: one that is gone would crash the app as an enum.
+private val TabSaver: Saver<MutableState<Tab>, String> = Saver(
+    save = { it.value.name },
+    restore = { mutableStateOf(tabNamed(it) ?: Tab.entries.first()) },
+)
+
+private fun tabNamed(name: String): Tab? = Tab.entries.firstOrNull { it.name == name }
 
 @Composable
 private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpened: () -> Unit) {
     val plan = rememberPlan()
-    var tab by rememberSaveable { mutableStateOf(Tab.Components) }
+    var tab by rememberSaveable(saver = TabSaver) { mutableStateOf(Tab.Components) }
     var open by rememberSaveable { mutableStateOf(false) }
     var look by rememberSaveable { mutableStateOf(Look.Gallery) }
     var coloring by rememberSaveable { mutableStateOf(false) }
@@ -176,7 +186,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
                 },
                 label = "tab",
             ) { t ->
-                pages.SaveableStateProvider(t) {
+                pages.SaveableStateProvider(t.name) {
                     Browser(
                         tab = t,
                         look = look,
