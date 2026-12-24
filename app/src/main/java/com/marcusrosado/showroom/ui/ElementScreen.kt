@@ -148,45 +148,14 @@ fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () ->
 
 /** A [Specimen.screen] over the whole pane, where up and down belong to it alone. */
 @Composable
-private fun Opened(specimen: Specimen, origin: Rect?, onClosed: () -> Unit) {
-    val shown = remember { Animatable(0f) }
-    var drift by remember { mutableFloatStateOf(0f) }
-    var closing by remember { mutableStateOf(false) }
-    val motion = MaterialTheme.motionScheme
-    val scope = rememberCoroutineScope()
-    val closed by rememberUpdatedState(onClosed)
-    LaunchedEffect(closing) {
-        shown.animateTo(if (closing) 0f else 1f, if (closing) motion.fastSpatialSpec() else motion.defaultSpatialSpec())
-        if (closing) closed()
-    }
-    PredictiveBackHandler(enabled = !closing) { events ->
-        try {
-            events.collect { e ->
-                shown.snapTo(1f - 0.14f * e.progress)
-                drift = (if (e.swipeEdge == 0) 1f else -1f) * e.progress
-            }
-            closing = true
-        } catch (e: CancellationException) {
-            scope.launch { shown.animateTo(1f, motion.defaultSpatialSpec()) }
-            throw e
-        } finally {
-            drift = 0f
-        }
-    }
-    CompositionLocalProvider(LocalBack provides { closing = true }) {
-        Surface(
-            Modifier.fillMaxSize().graphicsLayer { growFrom(origin, shown.value, drift) },
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            if (specimen.ownBar) {
-                Box(Modifier.fillMaxSize(), content = specimen.content)
-            } else {
-                Scaffold(topBar = { TopAppBar({ Text(specimen.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton() }) }) { inner ->
-                    // Only the top is taken. What is at the bottom runs under the phone's own bar, as in any app.
-                    val top = PaddingValues(top = inner.calculateTopPadding())
-                    Box(Modifier.fillMaxSize().padding(top).consumeWindowInsets(top).clipToBounds(), content = specimen.content)
-                }
-            }
+private fun Opened(specimen: Specimen, origin: Rect?, onClosed: () -> Unit) = Overlay(origin, onClosed) {
+    if (specimen.ownBar) {
+        Box(Modifier.fillMaxSize(), content = specimen.content)
+    } else {
+        Scaffold(topBar = { TopAppBar({ Text(specimen.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton() }) }) { inner ->
+            // Only the top is taken. What is at the bottom runs under the phone's own bar, as in any app.
+            val top = PaddingValues(top = inner.calculateTopPadding())
+            Box(Modifier.fillMaxSize().padding(top).consumeWindowInsets(top).clipToBounds(), content = specimen.content)
         }
     }
 }

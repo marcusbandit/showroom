@@ -16,8 +16,16 @@ A unit test holds the app to the claim: it fails when a public composable of `ma
 
 Where an element needs a picture, the app takes one of a person from the phone's own gallery. It looks
 through the newest photos with a face detector that runs inside the app, and crops to the face it found.
-The app removes the network permission from its manifest, so nothing it sees can leave the phone. Without
-access to the photos it draws a plain figure instead.
+Without access to the photos it draws a plain figure instead.
+
+Nothing it sees leaves the phone. The app uses the network for one thing: asking GitHub for a newer
+version. The face detector's library would report its use to Google, so the manifest takes out the part
+that sends.
+
+## Updates
+
+The app looks for a newer release here when it opens and once a day while it stays open, and "Check for
+updates" in About asks again. A release needs a tag such as `v1.2.0` and an APK signed with the same key.
 
 ## Building
 

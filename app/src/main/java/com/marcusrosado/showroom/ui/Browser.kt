@@ -105,6 +105,7 @@ fun Browser(
     onFollowed: () -> Unit,
     onPick: (Pick) -> Unit,
     onColors: () -> Unit,
+    onAbout: () -> Unit,
 ) {
     val sections = remember(tab) { Catalog.sections(tab) }
     val scope = rememberCoroutineScope()
@@ -187,7 +188,10 @@ fun Browser(
                         appBarContainerColor = MaterialTheme.colorScheme.page,
                         scrolledAppBarContainerColor = MaterialTheme.colorScheme.page,
                     ),
-                    actions = { IconButton(onColors) { Sym(R.drawable.sym_palette, description = "Colors") } },
+                    actions = {
+                        IconButton(onColors) { Sym(R.drawable.sym_palette, description = "Colors") }
+                        IconButton(onAbout) { Sym(R.drawable.sym_info, description = "About") }
+                    },
                 )
                 Jump(
                     sections = sections,
