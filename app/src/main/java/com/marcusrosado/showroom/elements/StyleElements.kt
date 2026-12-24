@@ -11,7 +11,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -27,7 +26,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -47,7 +45,6 @@ import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Stack
 import com.marcusrosado.showroom.ui.Sym
 import com.marcusrosado.showroom.ui.Tag
-import com.marcusrosado.showroom.ui.wrappable
 import com.marcusrosado.showroom.ui.flexFont
 import com.marcusrosado.showroom.ui.quietClick
 import com.materialkolor.palettes.TonalPalette
@@ -60,53 +57,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Color
-
-private class Role(val name: String, val color: Color, val on: Color, val onName: String)
-
-private fun Color.hex() = "#%06X".format(toArgb() and 0xFFFFFF)
-
-/** A role with its partner's name written in the partner's colour. A tap trades the two for a moment. */
-@Composable
-private fun RowScope.RoleBlock(role: Role) {
-    var flipped by remember { mutableStateOf(false) }
-    var taps by remember { mutableIntStateOf(0) }
-    LaunchedEffect(taps) {
-        if (taps == 0) return@LaunchedEffect
-        flipped = true
-        delay(1400)
-        flipped = false
-    }
-    val motion = MaterialTheme.motionScheme
-    val touch = remember { MutableInteractionSource() }
-    val pressed by touch.collectIsPressedAsState()
-    val swap by animateFloatAsState(if (flipped) 1f else 0f, motion.defaultEffectsSpec(), label = "swap")
-    val corner by animateDpAsState(if (pressed) 40.dp else if (flipped) 32.dp else 20.dp, motion.fastSpatialSpec(), label = "corner")
-    val back = lerp(role.color, role.on, swap)
-    val front = lerp(role.on, role.color, swap)
-    val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
-    // Some surfaces are the very colour of the stage they lie on.
-    val edge = if ("urface" in role.name || role.name == "background") MaterialTheme.colorScheme.outlineVariant else Color.Transparent
-    Column(
-        Modifier.weight(1f).fillMaxHeight().heightIn(min = 104.dp).clip(shape).background(back).border(1.dp, edge, shape)
-            .clickable(touch, ripple(color = front)) { taps++ }.padding(14.dp),
-        Arrangement.SpaceBetween,
-    ) {
-        Text((if (flipped) role.onName else role.name).wrappable(), color = front, style = MaterialTheme.typography.labelLargeEmphasized)
-        Column {
-            Text((if (flipped) role.name else role.onName).wrappable(), color = front, style = MaterialTheme.typography.labelMedium)
-            Text((if (flipped) role.on else role.color).hex(), color = front, style = MaterialTheme.typography.labelSmall)
-        }
-    }
-}
-
-@Composable
-private fun Roles(vararg roles: Role) {
-    Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-        roles.toList().chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(6.dp)) { pair.forEach { RoleBlock(it) } }
-        }
-    }
-}
 
 private val ColorRoles = element(
     name = "Color roles",
@@ -144,92 +94,86 @@ private val ColorRoles = element(
         }
     },
 ) {
-    specimen("primary", "onPrimary", "primaryContainer", "onPrimaryContainer", "inversePrimary") {
+    specimen(
+        "primary", "onPrimary", "primaryContainer", "onPrimaryContainer", "primaryFixed", "onPrimaryFixed", "primaryFixedDim", "onPrimaryFixedVariant",
+    ) {
         val c = MaterialTheme.colorScheme
-        Roles(Role("primary", c.primary, c.onPrimary, "onPrimary"), Role("primaryContainer", c.primaryContainer, c.onPrimaryContainer, "onPrimaryContainer"))
-    }
-    specimen("secondary", "onSecondary", "secondaryContainer", "onSecondaryContainer") {
-        val c = MaterialTheme.colorScheme
-        Roles(
-            Role("secondary", c.secondary, c.onSecondary, "onSecondary"),
-            Role("secondaryContainer", c.secondaryContainer, c.onSecondaryContainer, "onSecondaryContainer"),
+        RoleList(
+            Role("primary", c.primary, c.onPrimary, "onPrimary"),
+            Role("primaryContainer", c.primaryContainer, c.onPrimaryContainer, "onPrimaryContainer"),
+            Role("primaryFixed", c.primaryFixed, c.onPrimaryFixed, "onPrimaryFixed"),
+            Role("primaryFixedDim", c.primaryFixedDim, c.onPrimaryFixedVariant, "onPrimaryFixedVariant"),
         )
     }
-    specimen("tertiary", "onTertiary", "tertiaryContainer", "onTertiaryContainer") {
+    specimen(
+        "secondary", "onSecondary", "secondaryContainer", "onSecondaryContainer", "secondaryFixed", "onSecondaryFixed", "secondaryFixedDim", "onSecondaryFixedVariant",
+    ) {
         val c = MaterialTheme.colorScheme
-        Roles(
+        RoleList(
+            Role("secondary", c.secondary, c.onSecondary, "onSecondary"),
+            Role("secondaryContainer", c.secondaryContainer, c.onSecondaryContainer, "onSecondaryContainer"),
+            Role("secondaryFixed", c.secondaryFixed, c.onSecondaryFixed, "onSecondaryFixed"),
+            Role("secondaryFixedDim", c.secondaryFixedDim, c.onSecondaryFixedVariant, "onSecondaryFixedVariant"),
+        )
+    }
+    specimen(
+        "tertiary", "onTertiary", "tertiaryContainer", "onTertiaryContainer", "tertiaryFixed", "onTertiaryFixed", "tertiaryFixedDim", "onTertiaryFixedVariant",
+    ) {
+        val c = MaterialTheme.colorScheme
+        RoleList(
             Role("tertiary", c.tertiary, c.onTertiary, "onTertiary"),
             Role("tertiaryContainer", c.tertiaryContainer, c.onTertiaryContainer, "onTertiaryContainer"),
+            Role("tertiaryFixed", c.tertiaryFixed, c.onTertiaryFixed, "onTertiaryFixed"),
+            Role("tertiaryFixedDim", c.tertiaryFixedDim, c.onTertiaryFixedVariant, "onTertiaryFixedVariant"),
         )
     }
     specimen("error", "onError", "errorContainer", "onErrorContainer") {
         val c = MaterialTheme.colorScheme
-        Roles(Role("error", c.error, c.onError, "onError"), Role("errorContainer", c.errorContainer, c.onErrorContainer, "onErrorContainer"))
+        RoleList(
+            Role("error", c.error, c.onError, "onError"),
+            Role("errorContainer", c.errorContainer, c.onErrorContainer, "onErrorContainer"),
+        )
     }
-    specimen(
-        "surface", "onSurface", "onSurfaceVariant", "surfaceVariant", "surfaceDim", "surfaceBright", "surfaceContainerLowest", "surfaceContainerLow",
-        "surfaceContainer", "surfaceContainerHigh", "surfaceContainerHighest", "background", "onBackground",
-    ) {
+    specimen("surface", "onSurface", "surfaceDim", "surfaceBright") {
         val c = MaterialTheme.colorScheme
-        Roles(
-            Role("surface", c.surface, c.onSurface, "onSurface"),
-            Role("surfaceVariant", c.surfaceVariant, c.onSurfaceVariant, "onSurfaceVariant"),
+        RoleList(
             Role("surfaceDim", c.surfaceDim, c.onSurface, "onSurface"),
+            Role("surface", c.surface, c.onSurface, "onSurface"),
             Role("surfaceBright", c.surfaceBright, c.onSurface, "onSurface"),
+        )
+    }
+    specimen("surfaceContainer", "surfaceContainerLowest", "surfaceContainerLow", "surfaceContainerHigh", "surfaceContainerHighest") {
+        val c = MaterialTheme.colorScheme
+        RoleList(
             Role("surfaceContainerLowest", c.surfaceContainerLowest, c.onSurface, "onSurface"),
             Role("surfaceContainerLow", c.surfaceContainerLow, c.onSurface, "onSurface"),
             Role("surfaceContainer", c.surfaceContainer, c.onSurface, "onSurface"),
             Role("surfaceContainerHigh", c.surfaceContainerHigh, c.onSurface, "onSurface"),
             Role("surfaceContainerHighest", c.surfaceContainerHighest, c.onSurface, "onSurface"),
+        )
+    }
+    specimen("background", "onBackground", "surfaceVariant", "onSurfaceVariant") {
+        val c = MaterialTheme.colorScheme
+        RoleList(
             Role("background", c.background, c.onBackground, "onBackground"),
+            Role("surfaceVariant", c.surfaceVariant, c.onSurfaceVariant, "onSurfaceVariant"),
         )
     }
     specimen("inverseSurface", "inverseOnSurface", "inversePrimary") {
         val c = MaterialTheme.colorScheme
-        Roles(
+        RoleList(
             Role("inverseSurface", c.inverseSurface, c.inverseOnSurface, "inverseOnSurface"),
-            Role("inverseSurface", c.inverseSurface, c.inversePrimary, "inversePrimary"),
+            Role("inversePrimary", c.inversePrimary, c.inverseSurface, "inverseSurface"),
         )
     }
-    specimen("primaryFixed", "primaryFixedDim", "onPrimaryFixed", "onPrimaryFixedVariant") {
+    specimen("outline", "outlineVariant", "surfaceTint", "scrim") {
         val c = MaterialTheme.colorScheme
-        Roles(
-            Role("primaryFixed", c.primaryFixed, c.onPrimaryFixed, "onPrimaryFixed"),
-            Role("primaryFixedDim", c.primaryFixedDim, c.onPrimaryFixedVariant, "onPrimaryFixedVariant"),
+        RoleList(
+            Role("outline", c.outline, c.surface, "surface"),
+            Role("outlineVariant", c.outlineVariant, c.onSurface, "onSurface"),
+            Role("surfaceTint", c.surfaceTint, c.onPrimary, "onPrimary"),
+            Role("scrim", c.scrim, c.primaryFixed, "primaryFixed"),
         )
-    }
-    specimen("secondaryFixed", "secondaryFixedDim", "onSecondaryFixed", "onSecondaryFixedVariant") {
-        val c = MaterialTheme.colorScheme
-        Roles(
-            Role("secondaryFixed", c.secondaryFixed, c.onSecondaryFixed, "onSecondaryFixed"),
-            Role("secondaryFixedDim", c.secondaryFixedDim, c.onSecondaryFixedVariant, "onSecondaryFixedVariant"),
-        )
-    }
-    specimen("tertiaryFixed", "tertiaryFixedDim", "onTertiaryFixed", "onTertiaryFixedVariant") {
-        val c = MaterialTheme.colorScheme
-        Roles(
-            Role("tertiaryFixed", c.tertiaryFixed, c.onTertiaryFixed, "onTertiaryFixed"),
-            Role("tertiaryFixedDim", c.tertiaryFixedDim, c.onTertiaryFixedVariant, "onTertiaryFixedVariant"),
-        )
-    }
-    specimen("outline", "outlineVariant", "scrim", "surfaceTint") {
-        val c = MaterialTheme.colorScheme
-        Flow(gap = 20.dp) {
-            listOf("outline" to c.outline, "outlineVariant" to c.outlineVariant).forEach { (name, color) ->
-                Stack(gap = 8.dp) {
-                    Box(Modifier.size(112.dp, 72.dp).border(3.dp, color, RoundedCornerShape(20.dp)), Alignment.Center) { Tag(color.hex()) }
-                    Tag(name)
-                }
-            }
-            listOf("scrim" to c.scrim, "surfaceTint" to c.surfaceTint).forEach { (name, color) ->
-                Stack(gap = 8.dp) {
-                    Box(Modifier.size(112.dp, 72.dp).background(color, RoundedCornerShape(20.dp)), Alignment.Center) {
-                        Tag(color.hex(), color = if (name == "scrim") c.primaryFixed else c.onPrimary)
-                    }
-                    Tag(name)
-                }
-            }
-        }
     }
 }
 
