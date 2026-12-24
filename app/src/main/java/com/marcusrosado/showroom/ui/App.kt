@@ -98,8 +98,6 @@ private fun tabNamed(name: String): Tab? = Tab.entries.firstOrNull { it.name == 
 private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpened: () -> Unit) {
     val plan = rememberPlan()
     var tab by rememberSaveable(saver = TabSaver) { mutableStateOf(Tab.Controls) }
-||||||| parent of 841cb65 (Drop the Apps tab and make the rest quicker to browse)
-    var tab by rememberSaveable { mutableStateOf(Tab.Controls) }
     var open by rememberSaveable { mutableStateOf(false) }
     var look by rememberSaveable { mutableStateOf(Look.Gallery) }
     var coloring by rememberSaveable { mutableStateOf(false) }

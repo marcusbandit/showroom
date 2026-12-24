@@ -89,7 +89,10 @@ fun UpdatePage(offer: Offer, updates: Updates, seam: Seam?) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(leave, ButtonDefaults.shapes(), Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Not now") }
-                    OutlinedIconButton({ skipping = true }, IconButtonDefaults.shapes(), Modifier.size(48.dp)) {
+                    OutlinedIconButton(
+                        { skipping = true }, IconButtonDefaults.shapes(), Modifier.size(48.dp),
+                        border = ButtonDefaults.outlinedButtonBorder(),
+                    ) {
                         Sym(R.drawable.sym_update_disabled, description = "Skip this version")
                     }
                 }
