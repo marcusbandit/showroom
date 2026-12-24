@@ -20,6 +20,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -54,8 +55,7 @@ fun MiniScreen(height: Dp = 420.dp, modifier: Modifier = Modifier, content: @Com
         modifier.fillMaxWidth().height(height).clipToBounds()
             .background(MaterialTheme.colorScheme.surface)
             .consumeWindowInsets(WindowInsets(1000.dp, 1000.dp, 1000.dp, 1000.dp)),
-        content = content,
-    )
+    ) { CompositionLocalProvider(LocalNavBar provides 0.dp) { content() } }
 }
 
 /** Things side by side that wrap when the page is narrow. */

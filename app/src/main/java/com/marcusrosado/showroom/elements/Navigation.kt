@@ -74,6 +74,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -112,6 +113,7 @@ import com.marcusrosado.showroom.Sample
 import com.marcusrosado.showroom.element
 import com.marcusrosado.showroom.ui.BackButton
 import com.marcusrosado.showroom.ui.Flow
+import com.marcusrosado.showroom.ui.LocalNavBar
 import com.marcusrosado.showroom.ui.MiniScreen
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Stack
@@ -298,7 +300,7 @@ private fun PhotoSearch(scroll: Boolean) = Column {
     )
     if (found.isEmpty()) Text("No results", Modifier.padding(28.dp, 12.dp))
     LazyVerticalGrid(
-        Thumbs, Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 12.dp), userScrollEnabled = scroll,
+        Thumbs, Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 12.dp + LocalNavBar.current), userScrollEnabled = scroll,
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(found, key = { it }) {
@@ -312,7 +314,7 @@ private fun PhotoSearch(scroll: Boolean) = Column {
 
 @Composable
 private fun AlbumGrid(scroll: Boolean) = LazyVerticalGrid(
-    Covers, Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), userScrollEnabled = scroll,
+    Covers, Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 12.dp + LocalNavBar.current), userScrollEnabled = scroll,
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
 ) {
     items(Albums) {
@@ -326,7 +328,7 @@ private fun AlbumGrid(scroll: Boolean) = LazyVerticalGrid(
 
 @Composable
 private fun FavoriteGrid(scroll: Boolean) = LazyVerticalGrid(
-    Covers, Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), userScrollEnabled = scroll,
+    Covers, Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 12.dp + LocalNavBar.current), userScrollEnabled = scroll,
     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     items(listOf(3, 10, 1, 13, 6, 8, 15, 5)) {
@@ -338,7 +340,7 @@ private fun FavoriteGrid(scroll: Boolean) = LazyVerticalGrid(
 @Composable
 private fun PhotosPage(at: Int, modifier: Modifier = Modifier, added: Int = 0, scroll: Boolean = false) = Turn(at, modifier) {
     when (it) {
-        0 -> PhotoGrid(added, scroll)
+        0 -> PhotoGrid(added, scroll, PaddingValues(bottom = LocalNavBar.current))
         1 -> PhotoSearch(scroll)
         2 -> AlbumGrid(scroll)
         else -> FavoriteGrid(scroll)
@@ -1418,7 +1420,7 @@ private val Stops = listOf(0.3f, 0.42f, 0.55f, 0.7f).map { PaneExpansionAnchor.P
 private fun MailList(at: Int, onPick: (Int) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val roomy = maxWidth >= 220.dp
     LazyColumn(
-        Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
+        Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, top = 12.dp, end = 4.dp, bottom = 12.dp + LocalNavBar.current),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
         items(Inbox.size) { i ->
@@ -1435,7 +1437,7 @@ private fun MailList(at: Int, onPick: (Int) -> Unit) = BoxWithConstraints(Modifi
 @Composable
 private fun Message(at: Int) = Turn(at) { i ->
     val mail = Inbox[i]
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 16.dp, 16.dp, 16.dp + LocalNavBar.current), Arrangement.spacedBy(16.dp)) {
         Text(mail.subject, style = MaterialTheme.typography.headlineSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Face(mail.who)
@@ -1456,7 +1458,7 @@ private fun Message(at: Int) = Turn(at) { i ->
 @Composable
 private fun Sender(at: Int) = Turn(at) { i ->
     val who = Inbox[i].who
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 16.dp, bottom = 16.dp + LocalNavBar.current), horizontalAlignment = Alignment.CenterHorizontally) {
         Face(who, 88.dp)
         Text(first(who), Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         ContactRows.filterIndexed { row, _ -> row in setOf(0, 2, 4) }.forEach { (icon, value, type) ->
@@ -1478,6 +1480,15 @@ private val Comments = listOf(
     2 to "Is the date for the move final?", 5 to "Yes, it was confirmed today.", 7 to "Can we add parking to the next meeting?",
     1 to "Added.", 3 to "I can join the interviews.", 9 to "I will book the room.",
 )
+
+/** A full screen with its choices at the bottom, clear of the phone's own bar. */
+@Composable
+private fun OverChoices(labels: List<String>, picked: Int, onPick: (Int) -> Unit, content: @Composable BoxScope.() -> Unit) = Column(
+    Modifier.fillMaxSize().padding(bottom = LocalNavBar.current), horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    CompositionLocalProvider(LocalNavBar provides 0.dp) { Box(Modifier.weight(1f).fillMaxWidth(), propagateMinConstraints = true, content = content) }
+    Choices(labels, picked, onPick = onPick)
+}
 
 @Composable
 private fun NotesPage() = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(8.dp)) {
@@ -1573,8 +1584,8 @@ private val Panes = element(
         }
         // Only a message opened from the list alone has a list to go back to.
         BackHandler(entered) { entered = false; view = 0 }
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        OverChoices(listOf("List", "Both", "Detail", "Extra"), view, { view = it; entered = false }) {
+            BoxWithConstraints {
                 ListDetailPaneScaffold(
                     directive = TwoPanes.copy(defaultPanePreferredWidth = maxWidth * 0.42f),
                     value = value,
@@ -1583,23 +1594,19 @@ private val Panes = element(
                     extraPane = { AnimatedPane { Sender(at) } },
                 )
             }
-            Choices(listOf("List", "Both", "Detail", "Extra"), view) { view = it; entered = false }
         }
     }
     screen("SupportingPaneScaffold", "PaneAdaptedValue.Reflowed", "VerticalDragHandle") {
         var below by remember { mutableIntStateOf(0) }
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                SupportingPaneScaffold(
-                    directive = if (below == 1) Stacked else TwoPanes,
-                    value = ThreePaneScaffoldValue(Shown, if (below == 1) PaneAdaptedValue.Reflowed(SupportingPaneScaffoldRole.Main) else Shown, Gone),
-                    mainPane = { AnimatedPane { NotesPage() } },
-                    supportingPane = { AnimatedPane { CommentList() } },
-                    paneExpansionDragHandle = { Handle(it) },
-                    paneExpansionState = rememberPaneExpansionState(anchors = Stops, initialAnchoredIndex = 2),
-                )
-            }
-            Choices(listOf("Beside", "Below"), below) { below = it }
+        OverChoices(listOf("Beside", "Below"), below, { below = it }) {
+            SupportingPaneScaffold(
+                directive = if (below == 1) Stacked else TwoPanes,
+                value = ThreePaneScaffoldValue(Shown, if (below == 1) PaneAdaptedValue.Reflowed(SupportingPaneScaffoldRole.Main) else Shown, Gone),
+                mainPane = { AnimatedPane { NotesPage() } },
+                supportingPane = { AnimatedPane { CommentList() } },
+                paneExpansionDragHandle = { Handle(it) },
+                paneExpansionState = rememberPaneExpansionState(anchors = Stops, initialAnchoredIndex = 2),
+            )
         }
     }
     specimen("NavigationSuiteScaffold", "NavigationSuiteType", "NavigationSuiteItem", bleed = true) {

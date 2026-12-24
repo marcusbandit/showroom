@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marcusrosado.showroom.Catalog
@@ -66,9 +68,12 @@ import kotlinx.coroutines.launch
 private val StageShape = RoundedCornerShape(28.dp)
 private val PreviewHeight = 340.dp
 
-/** An element's own page: every variant of it, each live in its own stage. */
+/**
+ * An element's own page: every variant of it, each live in its own stage. An example that was left
+ * open is closed again by a new [visit], which is null while the page is on its way out.
+ */
 @Composable
-fun ElementScreen(element: Element, focus: String?, onColors: () -> Unit, onPick: (Element) -> Unit) {
+fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () -> Unit, onPick: (Element) -> Unit) {
     element.scene?.let { it(); return }
 
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -85,6 +90,11 @@ fun ElementScreen(element: Element, focus: String?, onColors: () -> Unit, onPick
 
     // The example that is open over the page, and where it grew out of.
     var opened by rememberSaveable { mutableStateOf<Int?>(null) }
+    var visited by rememberSaveable { mutableStateOf(visit) }
+    if (visit != null && visit != visited) {
+        visited = visit
+        opened = null
+    }
     var origin by remember { mutableStateOf<Rect?>(null) }
     var pane by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
@@ -122,14 +132,17 @@ fun ElementScreen(element: Element, focus: String?, onColors: () -> Unit, onPick
             ) {
                 itemsIndexed(element.specimens, key = { i, _ -> i }) { i, specimen ->
                     Stage(specimen, glow = { if (i == target) glow.value else 0f }) { at ->
-                        origin = pane?.takeIf { it.isAttached && at.isAttached }?.localBoundingBoxOf(at)
+                        origin = pane?.takeIf { it.isAttached && at.isAttached }?.localBoundingBoxOf(at, clipBounds = false)
                         opened = i
                     }
                 }
                 item(key = "next") { Neighbours(element, onPick) }
             }
         }
-        opened?.let(element.specimens::getOrNull)?.let { Opened(it, origin) { opened = null } }
+        opened?.let { i ->
+            // One that is tapped while another still closes gets a life of its own.
+            key(i) { element.specimens.getOrNull(i)?.let { Opened(it, origin) { if (opened == i) opened = null } } }
+        }
     }
 }
 
@@ -195,7 +208,7 @@ private fun Stage(specimen: Specimen, glow: () -> Float, onOpen: (LayoutCoordina
             )
             if (specimen.screen) {
                 FilledTonalIconButton(open, IconButtonDefaults.shapes()) {
-                    Sym(R.drawable.sym_open_in_full, Modifier.size(20.dp), "Open")
+                    Sym(R.drawable.sym_open_in_full, Modifier.size(20.dp), "Open ${specimen.name}")
                 }
             }
         }
@@ -208,7 +221,8 @@ private fun Stage(specimen: Specimen, glow: () -> Float, onOpen: (LayoutCoordina
             border = MaterialTheme.colorScheme.edge,
         ) {
             if (specimen.screen) {
-                Box(Modifier.fillMaxWidth().height(PreviewHeight).clickable(onClickLabel = "Open", onClick = open)) {
+                // A screen reader has the button above for this.
+                Box(Modifier.fillMaxWidth().height(PreviewHeight).clearAndSetSemantics { }.clickable(onClick = open)) {
                     // Bars draw their back arrow only where there is something to go back to.
                     CompositionLocalProvider(LocalBack provides {}, LocalNavBar provides 0.dp) {
                         Deaf(Modifier.fillMaxSize().clipToBounds().consumeWindowInsets(WindowInsets(1000.dp, 1000.dp, 1000.dp, 1000.dp)), specimen.content)

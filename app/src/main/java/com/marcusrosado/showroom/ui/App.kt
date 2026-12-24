@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +91,8 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
     var focus by remember { mutableStateOf<String?>(null) }
     var origin by remember { mutableStateOf<Rect?>(null) }
     var follow by remember { mutableStateOf<String?>(null) }
+    // Goes up with everything that is picked, so a page can tell a new visit from the phone being turned.
+    var visit by rememberSaveable { mutableIntStateOf(0) }
 
     val shown = Catalog.byId[picks[tab]] ?: Catalog.elements(tab).first()
     val pick: (Pick) -> Unit = {
@@ -99,6 +102,7 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
         origin = it.from
         // Without a place it came from, it was not tapped in the list.
         follow = it.element.id.takeIf { _ -> it.from == null }
+        visit++
         open = true
     }
 
@@ -110,7 +114,7 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
     // Back from any other tab comes home first. The detail's own back sits on top of this one.
     BackHandler(enabled = tab != Tab.Components && !(open && !plan.two)) { tab = Tab.Components; open = false }
 
-    val goTo: (Tab) -> Unit = { if (it != tab) { tab = it; open = false; focus = null } }
+    val goTo: (Tab) -> Unit = { if (it != tab) { tab = it; open = false; focus = null; visit++ } }
     val pages = rememberSaveableStateHolder()
     val motion = MaterialTheme.motionScheme
 
@@ -199,6 +203,7 @@ private fun Rooms(colors: ColorStore, wanted: String?, onOpened: () -> Unit) {
                         ElementScreen(
                             element = element,
                             focus = focus.takeIf { element == shown },
+                            visit = visit.takeIf { element == shown },
                             onColors = { coloring = true },
                             onPick = { pick(Pick(it, from = origin)); follow = it.id },
                         )
