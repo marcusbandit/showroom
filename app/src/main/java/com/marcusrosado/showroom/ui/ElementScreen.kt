@@ -67,8 +67,6 @@ private val PreviewHeight = 340.dp
  */
 @Composable
 fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () -> Unit, onPick: (Element) -> Unit) {
-    element.scene?.let { it(); return }
-
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val list = rememberLazyListState()
     val glow = remember { Animatable(0f) }
@@ -100,8 +98,13 @@ fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () ->
                     title = { Text(element.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = { BackButton() },
                     actions = {
-                        // Beside the list, the list's own bar already has it.
-                        if (LocalBack.current != null) IconButton(onColors) { Sym(R.drawable.sym_palette, description = "Colors") }
+                        // Beside the list, the list does all of this.
+                        if (LocalBack.current != null) {
+                            val (before, after) = neighbours(element)
+                            IconButton({ onPick(before) }) { Sym(R.drawable.sym_chevron_left, description = "Previous, ${before.name}") }
+                            IconButton({ onPick(after) }) { Sym(R.drawable.sym_chevron_right, description = "Next, ${after.name}") }
+                            IconButton(onColors) { Sym(R.drawable.sym_palette, description = "Colors") }
+                        }
                     },
                     scrollBehavior = behavior,
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -201,13 +204,15 @@ private fun Stage(specimen: Specimen, glow: () -> Float, onOpen: (LayoutCoordina
 }
 
 /** The elements before and after this one, so a tab can be walked through without going back. */
+private fun neighbours(element: Element): Pair<Element, Element> {
+    val all = Catalog.elements(Catalog.tabOf(element))
+    val i = all.indexOf(element)
+    return all[(i - 1).mod(all.size)] to all[(i + 1).mod(all.size)]
+}
+
 @Composable
 private fun Neighbours(element: Element, onPick: (Element) -> Unit) {
-    val all = Catalog.elements(Catalog.tabOf(element)).filter { it.scene == null }
-    val i = all.indexOf(element)
-    if (all.size < 2 || i < 0) return
-    val before = all[(i - 1).mod(all.size)]
-    val after = all[(i + 1).mod(all.size)]
+    val (before, after) = neighbours(element)
     Row(
         Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

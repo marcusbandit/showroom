@@ -1,38 +1,33 @@
 package com.marcusrosado.showroom
 
 import com.marcusrosado.showroom.elements.*
-import com.marcusrosado.showroom.scenes.*
 
 /** Every section in the app, in the order it is shown. */
 object Catalog {
     val sections: List<Section> = listOf(
-        Section("Buttons", Tab.Components, ButtonElements + IconButtonElements),
-        Section("Button groups", Tab.Components, GroupElements),
-        Section("FABs and toolbars", Tab.Components, FabElements),
-        Section("Selection", Tab.Components, SelectionElements),
-        Section("Pickers", Tab.Components, PickerElements),
-        Section("Menus", Tab.Components, MenuElements),
-        Section("Text input", Tab.Components, InputElements),
-        Section("Containers", Tab.Components, ContainerElements),
-        Section("Dialogs and sheets", Tab.Components, OverlayElements),
-        Section("App bars", Tab.Components, BarElements),
-        Section("Navigation", Tab.Components, NavigationElements),
-        Section("Feedback", Tab.Components, CommunicationElements),
+        Section("Buttons", Tab.Controls, ButtonElements + IconButtonElements),
+        Section("Button groups", Tab.Controls, GroupElements),
+        Section("FABs and toolbars", Tab.Controls, FabElements),
+        Section("Selection", Tab.Controls, SelectionElements),
+        Section("Pickers", Tab.Controls, PickerElements),
+        Section("Menus", Tab.Controls, MenuElements),
+        Section("Text input", Tab.Controls, InputElements),
 
-        Section("Shapes", Tab.Shapes, ShapeLibraryElements),
-        Section("Morphing", Tab.Shapes, ShapeMotionElements),
+        Section("Containers", Tab.Layout, ContainerElements),
+        Section("Dialogs and sheets", Tab.Layout, OverlayElements),
+        Section("App bars", Tab.Layout, BarElements),
+        Section("Navigation", Tab.Layout, NavigationElements),
+        Section("Feedback", Tab.Layout, CommunicationElements),
 
         Section("Physics", Tab.Motion, PhysicsElements),
         Section("Transitions", Tab.Motion, TransitionElements),
         Section("Interaction", Tab.Motion, DelightElements),
 
+        Section("Shapes", Tab.Style, ShapeLibraryElements),
+        Section("Morphing", Tab.Style, ShapeMotionElements),
         Section("Color", Tab.Style, ColorElements),
         Section("Type", Tab.Style, TypeElements),
         Section("Surface", Tab.Style, SurfaceElements),
-
-        Section("Media", Tab.Showcases, MediaScenes),
-        Section("People", Tab.Showcases, PeopleScenes),
-        Section("Tools", Tab.Showcases, DayScenes),
     )
 
     private val home: Map<String, Section> = sections.flatMap { s -> s.elements.map { it.id to s } }.toMap()

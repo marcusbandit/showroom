@@ -8,11 +8,10 @@ import androidx.compose.runtime.State
 
 /** The places in the navigation bar. */
 enum class Tab(val label: String, @DrawableRes val icon: Int, @DrawableRes val iconFill: Int) {
-    Components("Components", R.drawable.sym_widgets, R.drawable.sym_widgets_fill),
-    Shapes("Shapes", R.drawable.sym_interests, R.drawable.sym_interests_fill),
+    Controls("Controls", R.drawable.sym_toggle_on, R.drawable.sym_toggle_on_fill),
+    Layout("Layout", R.drawable.sym_dashboard, R.drawable.sym_dashboard_fill),
     Motion("Motion", R.drawable.sym_animation, R.drawable.sym_animation_fill),
     Style("Style", R.drawable.sym_style, R.drawable.sym_style_fill),
-    Showcases("Apps", R.drawable.sym_smartphone, R.drawable.sym_smartphone_fill),
 }
 
 /** One live example on an element's page. [name] is what it is called in the library. */
@@ -51,8 +50,6 @@ class Element(
     val keywords: String,
     val tile: @Composable TileScope.() -> Unit,
     val specimens: List<Specimen>,
-    /** A whole small app instead of a page of specimens. */
-    val scene: (@Composable () -> Unit)?,
 ) {
     val id: String = name.lowercase().replace(' ', '-')
 }
@@ -93,12 +90,4 @@ fun element(
     keywords: String = "",
     tile: @Composable TileScope.() -> Unit,
     specimens: Specimens.() -> Unit,
-) = Element(name, icon, wide, keywords, tile, Specimens().apply(specimens).all, null)
-
-fun scene(
-    name: String,
-    @DrawableRes icon: Int,
-    keywords: String = "",
-    tile: @Composable TileScope.() -> Unit,
-    content: @Composable () -> Unit,
-) = Element(name, icon, true, keywords, tile, emptyList(), content)
+) = Element(name, icon, wide, keywords, tile, Specimens().apply(specimens).all)

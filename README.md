@@ -4,9 +4,8 @@
 
 Every Material 3 Expressive element for Android, live, in one app. It does nothing useful.
 
-- Components, shapes, motion and style, each in sections, as a gallery of moving tiles or as a list
+- Controls, layout, motion and style, each in sections, as a gallery of moving tiles or as a list
 - Search over every element and every library name on their pages
-- Apps: small ones built only from the parts on the other tabs
 - Colours from the wallpaper, a seed, or a photo, with every palette style and contrast
 
 A unit test holds the app to the claim: it fails when a public composable of `material3`, or one of the
@@ -42,6 +41,6 @@ scripts/symbols.sh        # fetch the Material Symbols the code refers to
 
 `Catalog.kt` is the table of contents. An element is one `element(...)` in `elements/`: a tile for the
 gallery and its specimens, one per library name. One that scrolls up and down is a `screen(...)` instead of a
-`specimen(...)`: the page shows it still, and a tap opens it over the whole pane. A small app is one `scene(...)` in `scenes/`.
+`specimen(...)`: the page shows it still, and a tap opens it over the whole pane.
 
 The font is Google Sans Flex under the SIL Open Font License, in `licenses/`.

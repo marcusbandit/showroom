@@ -10,8 +10,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
@@ -37,7 +35,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -100,7 +97,9 @@ private fun tabNamed(name: String): Tab? = Tab.entries.firstOrNull { it.name == 
 @Composable
 private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpened: () -> Unit) {
     val plan = rememberPlan()
-    var tab by rememberSaveable(saver = TabSaver) { mutableStateOf(Tab.Components) }
+    var tab by rememberSaveable(saver = TabSaver) { mutableStateOf(Tab.Controls) }
+||||||| parent of 841cb65 (Drop the Apps tab and make the rest quicker to browse)
+    var tab by rememberSaveable { mutableStateOf(Tab.Controls) }
     var open by rememberSaveable { mutableStateOf(false) }
     var look by rememberSaveable { mutableStateOf(Look.Gallery) }
     var coloring by rememberSaveable { mutableStateOf(false) }
@@ -131,7 +130,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
     }
 
     // Back from any other tab comes home first. The detail's own back sits on top of this one.
-    BackHandler(enabled = tab != Tab.Components && !(open && !plan.two)) { tab = Tab.Components; open = false }
+    BackHandler(enabled = tab != Tab.Controls && !(open && !plan.two)) { tab = Tab.Controls; open = false }
 
     val goTo: (Tab) -> Unit = { if (it != tab) { tab = it; open = false; focus = null; visit++ } }
     val pages = rememberSaveableStateHolder()
@@ -165,13 +164,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
                             selected = t == tab,
                             onClick = { goTo(t) },
                             icon = { Sym(if (t == tab) t.iconFill else t.icon) },
-                            label = {
-                                // Five long names on the narrowest phones.
-                                Text(
-                                    t.label, maxLines = 1, softWrap = false,
-                                    autoSize = TextAutoSize.StepBased(8.sp, LocalTextStyle.current.fontSize, 0.5.sp),
-                                )
-                            },
+                            label = { Text(t.label) },
                         )
                     }
                 }
@@ -192,7 +185,6 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
                         look = look,
                         onLook = { look = it },
                         selected = if (plan.two) shown.id else null,
-                        specimen = focus,
                         wide = plan.rail,
                         covered = open && !plan.two,
                         follow = follow,

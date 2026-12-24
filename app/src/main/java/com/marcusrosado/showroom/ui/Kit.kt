@@ -105,7 +105,7 @@ val LocalNavBar = compositionLocalOf { 0.dp }
 /** How to leave the page being shown, or null while it stands beside the list. */
 val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** The back arrow for a scene's own bar. Draws nothing where there is nothing to go back to. */
+/** The back arrow for a bar an example brings itself. Draws nothing where there is nothing to go back to. */
 @Composable
 fun BackButton(modifier: Modifier = Modifier) {
     val back = LocalBack.current ?: return
