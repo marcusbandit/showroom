@@ -13,8 +13,8 @@ android {
         applicationId = "com.marcusrosado.showroom"
         minSdk = 33
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.6.0"
+        versionCode = 9
+        versionName = "1.7.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 

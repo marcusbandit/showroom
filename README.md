@@ -43,4 +43,7 @@ scripts/symbols.sh        # fetch the Material Symbols the code refers to
 gallery and its specimens, one per library name. One that scrolls up and down is a `screen(...)` instead of a
 `specimen(...)`: the page shows it still, and a tap opens it over the whole pane.
 
+A composite is an element built from the library's own, such as the floating tab bar. It is written the same way,
+and its section lists it in `composites`.
+
 The font is Google Sans Flex under the SIL Open Font License, in `licenses/`.

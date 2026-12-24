@@ -58,7 +58,16 @@ class Element(
     val id: String = name.lowercase().replace(' ', '-')
 }
 
-class Section(val name: String, val tab: Tab, val elements: List<Element>)
+class Section(
+    val name: String,
+    val tab: Tab,
+    /** What the library has. */
+    val primitives: List<Element>,
+    /** What apps often build out of it. They stand under the primitives, with a heading of their own. */
+    val composites: List<Element> = emptyList(),
+) {
+    val elements = primitives + composites
+}
 
 class Specimens {
     internal val all = ArrayList<Specimen>()

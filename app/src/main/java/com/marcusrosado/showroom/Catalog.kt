@@ -16,7 +16,7 @@ object Catalog {
         Section("Containers", Tab.Layout, ContainerElements),
         Section("Dialogs and sheets", Tab.Layout, OverlayElements),
         Section("App bars", Tab.Layout, BarElements),
-        Section("Navigation", Tab.Layout, NavigationElements),
+        Section("Navigation", Tab.Layout, NavigationElements, NavigationComposites),
         Section("Feedback", Tab.Layout, CommunicationElements),
 
         Section("Physics", Tab.Motion, PhysicsElements),
@@ -65,6 +65,7 @@ object Catalog {
             val own = rank(e.name)
                 ?: e.keywords.split(' ').filter { it.isNotEmpty() }.mapNotNull { rank(it) }.minOrNull()
                 ?: rank(section.name)?.plus(6)
+                ?: if (e in section.composites) rank("Composites")?.plus(6) else null
             if (own != null) hits += Hit(e, null, own)
             for (s in e.specimens) {
                 val r = (listOf(s.name) + s.also).mapNotNull { rank(it) }.minOrNull() ?: continue
