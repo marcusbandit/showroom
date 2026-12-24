@@ -10,6 +10,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,6 +27,8 @@ fun BottomSheet(
     seam: Seam?,
     onDismiss: () -> Unit,
     scrim: Color = BottomSheetDefaults.ScrimColor,
+    /** Opens as tall as its content, for one short enough to fit. */
+    whole: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val window = LocalWindowInfo.current.containerSize
@@ -35,6 +39,10 @@ fun BottomSheet(
         onDismissRequest = onDismiss,
         modifier = Modifier.offset { IntOffset(if (side != null) (side - window.width) / 2 else 0, 0) },
         sheetMaxWidth = minOf(BottomSheetDefaults.SheetMaxWidth, side?.let { with(density) { it.toDp() } } ?: Dp.Infinity),
+        sheetState = rememberBottomSheetState(
+            SheetValue.Hidden,
+            if (whole) setOf(SheetValue.Hidden, SheetValue.Expanded) else SheetValue.entries.toSet(),
+        ),
         scrimColor = scrim,
     ) {
         Column(

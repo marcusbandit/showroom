@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -56,20 +57,22 @@ fun About(updates: Updates, seam: Seam?, onDismiss: () -> Unit) {
             }
         }
     }
-    BottomSheet(seam, onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().padding(bottom = 24.dp),
-            Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally,
+    BottomSheet(seam, onDismiss, whole = true) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+            Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.padding(bottom = 8.dp).size(88.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(colorResource(R.color.icon_back)),
+                Modifier.size(72.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(colorResource(R.color.icon_back)),
                 contentAlignment = Alignment.Center,
             ) {
                 // The launcher icon's own drawing, which has a third of it as margin.
-                Sym(R.drawable.ic_front, Modifier.requiredSize(120.dp), tint = Color.Unspecified)
+                Sym(R.drawable.ic_front, Modifier.requiredSize(100.dp), tint = Color.Unspecified)
             }
-            Text("Showroom", style = MaterialTheme.typography.headlineSmallEmphasized)
-            Text(updates.version, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            Column {
+                Text("Showroom", style = MaterialTheme.typography.headlineSmallEmphasized)
+                Text(updates.version, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            }
         }
         Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
