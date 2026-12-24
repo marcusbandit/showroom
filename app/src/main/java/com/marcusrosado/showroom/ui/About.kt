@@ -1,7 +1,11 @@
 package com.marcusrosado.showroom.ui
 
 import android.widget.Toast
-import androidx.compose.foundation.background
+import androidx.compose.animation.graphics.res.animatedVectorResource
+import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
+import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,24 +16,23 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
 import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.data.Updates
@@ -62,13 +65,7 @@ fun About(updates: Updates, seam: Seam?, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
             Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(72.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(colorResource(R.color.icon_back)),
-                contentAlignment = Alignment.Center,
-            ) {
-                // The launcher icon's own drawing, which has a third of it as margin.
-                Sym(R.drawable.ic_front, Modifier.requiredSize(100.dp), tint = Color.Unspecified)
-            }
+            Logo(Modifier.size(72.dp))
             Column {
                 Text("Showroom", style = MaterialTheme.typography.headlineSmallEmphasized)
                 Text(updates.version, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
@@ -95,6 +92,21 @@ fun About(updates: Updates, seam: Seam?, onDismiss: () -> Unit) {
                 colors = colors,
                 leadingContent = { Sym(R.drawable.sym_code) },
             ) { Text("GitHub") }
+        }
+    }
+}
+
+/** The logo putting itself together, once when it appears and again on every tap. */
+@Composable
+private fun Logo(modifier: Modifier) {
+    var plays by remember { mutableIntStateOf(0) }
+    val image = AnimatedImageVector.animatedVectorResource(R.drawable.logo_in)
+    Box(modifier.pointerInput(Unit) { detectTapGestures { plays++ } }, Alignment.Center) {
+        key(plays) {
+            var end by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { end = true }
+            // A third of the drawing is margin, as in every launcher icon.
+            Image(rememberAnimatedVectorPainter(image, end), null, Modifier.requiredSize(108.dp))
         }
     }
 }
