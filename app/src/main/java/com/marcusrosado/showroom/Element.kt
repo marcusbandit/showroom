@@ -40,7 +40,7 @@ class TileScope(private val ticks: State<Int>) {
     val on: Boolean get() = beat % 2 == 1
 }
 
-/** One thing to look at: a tile in the gallery, a group in the list, and a page of its own. */
+/** One thing to look at: a tile in the gallery, a row in the list, and a page of its own. */
 class Element(
     val name: String,
     @DrawableRes val icon: Int,

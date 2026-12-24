@@ -28,6 +28,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -53,6 +55,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.marcusrosado.showroom.Catalog
 import com.marcusrosado.showroom.Element
 import com.marcusrosado.showroom.R
@@ -95,7 +98,11 @@ fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () ->
             containerColor = MaterialTheme.colorScheme.page,
             topBar = {
                 LargeFlexibleTopAppBar(
-                    title = { Text(element.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    title = {
+                        // The buttons leave a long name little room once the bar has shrunk.
+                        val size = LocalTextStyle.current.fontSize
+                        Text(element.name, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(14.sp, size, 0.5.sp))
+                    },
                     navigationIcon = { BackButton() },
                     actions = {
                         // Beside the list, the list does all of this.

@@ -10,6 +10,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
@@ -35,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -104,6 +107,8 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
     var about by rememberSaveable { mutableStateOf(false) }
     val offer by updates.offer.collectAsStateWithLifecycle()
     val picks = rememberSaveable(saver = PicksSaver) { mutableStateMapOf() }
+    // A page left open in a tab that an update took away has nothing to go back to.
+    if (open && picks[tab] == null) open = false
     var focus by remember { mutableStateOf<String?>(null) }
     var origin by remember { mutableStateOf<Rect?>(null) }
     var follow by remember { mutableStateOf<String?>(null) }
@@ -162,7 +167,13 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
                             selected = t == tab,
                             onClick = { goTo(t) },
                             icon = { Sym(if (t == tab) t.iconFill else t.icon) },
-                            label = { Text(t.label) },
+                            label = {
+                                // One line at every text size.
+                                Text(
+                                    t.label, maxLines = 1, softWrap = false,
+                                    autoSize = TextAutoSize.StepBased(8.sp, LocalTextStyle.current.fontSize, 0.5.sp),
+                                )
+                            },
                         )
                     }
                 }
@@ -215,7 +226,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
                             focus = focus.takeIf { element == shown },
                             visit = visit.takeIf { element == shown },
                             onColors = { coloring = true },
-                            onPick = { pick(Pick(it, from = origin)); follow = it.id },
+                            onPick = { pick(Pick(it)) },
                         )
                     }
                 }
