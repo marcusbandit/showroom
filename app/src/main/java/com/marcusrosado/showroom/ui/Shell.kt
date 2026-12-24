@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -206,26 +207,30 @@ fun Shell(
                         clip = true
                         return@graphicsLayer
                     }
-                    val p = shown.value
-                    if (p == 1f && drift == 0f) return@graphicsLayer
-                    val full = Rect(0f, 0f, size.width, size.height)
-                    val from = origin ?: Rect(
-                        Offset(full.width * 0.2f, full.height * 0.35f), Size(full.width * 0.6f, full.height * 0.3f),
-                    )
-                    val width = from.width + (full.width - from.width) * p
-                    val height = from.height + (full.height - from.height) * p
-                    val s = (width / full.width).coerceAtLeast(0.01f)
-                    transformOrigin = TransformOrigin(0f, 0f)
-                    scaleX = s
-                    scaleY = s
-                    translationX = from.left * (1f - p) + drift * 24.dp.toPx()
-                    translationY = from.top * (1f - p)
-                    alpha = (p / 0.15f).coerceIn(0f, 1f)
-                    clip = true
-                    shape = TopSlice(height / s, 28.dp.toPx() / s)
+                    growFrom(origin, shown.value, drift)
                 },
         ) { if (visible) CompositionLocalProvider(LocalNavBar provides barOver(plan.detail), content = detail) }
     }
+}
+
+/** Draws a page [p] of the way from the [origin] it was opened from to its full size. */
+internal fun GraphicsLayerScope.growFrom(origin: Rect?, p: Float, drift: Float) {
+    if (p == 1f && drift == 0f) return
+    val full = Rect(0f, 0f, size.width, size.height)
+    val from = origin ?: Rect(
+        Offset(full.width * 0.2f, full.height * 0.35f), Size(full.width * 0.6f, full.height * 0.3f),
+    )
+    val width = from.width + (full.width - from.width) * p
+    val height = from.height + (full.height - from.height) * p
+    val s = (width / full.width).coerceAtLeast(0.01f)
+    transformOrigin = TransformOrigin(0f, 0f)
+    scaleX = s
+    scaleY = s
+    translationX = from.left * (1f - p) + drift * 24.dp.toPx()
+    translationY = from.top * (1f - p)
+    alpha = (p / 0.15f).coerceIn(0f, 1f)
+    clip = true
+    shape = TopSlice(height / s, 28.dp.toPx() / s)
 }
 
 /** The top [height] pixels, with round corners. */

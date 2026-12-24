@@ -212,7 +212,7 @@ private fun SharedTransitionScope.Contact(
                             val event = Sample.events[who % Sample.events.size]
                             val track = Sample.tracks[who % Sample.tracks.size]
                             val facts = listOf(
-                                Triple(R.drawable.sym_person, person.note, null),
+                                Triple(R.drawable.sym_call, person.note, null),
                                 Triple(R.drawable.sym_event, event.title, event.time),
                                 Triple(R.drawable.sym_location_on, event.place, null),
                                 Triple(R.drawable.sym_music_note, track.title, track.artist),

@@ -19,7 +19,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -43,16 +41,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.layout.AnimatedPane
@@ -72,8 +74,10 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +88,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -94,29 +99,58 @@ import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Sample
 import com.marcusrosado.showroom.element
+import com.marcusrosado.showroom.ui.BackButton
+import com.marcusrosado.showroom.ui.Flow
+import com.marcusrosado.showroom.ui.LocalNavBar
 import com.marcusrosado.showroom.ui.MiniScreen
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Stack
 import com.marcusrosado.showroom.ui.Sym
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 private class Spot(val label: String, val icon: Int, val fill: Int, val news: Int = 0)
 
-private val Spots = listOf(
-    Spot(Sample.tabs[0], R.drawable.sym_home, R.drawable.sym_home_fill),
-    Spot(Sample.tabs[1], R.drawable.sym_inbox, R.drawable.sym_inbox_fill, 4),
-    Spot(Sample.tabs[2], R.drawable.sym_calendar_month, R.drawable.sym_calendar_month_fill),
-    Spot(Sample.tabs[3], R.drawable.sym_music_note, R.drawable.sym_music_note_fill, -1),
-    Spot(Sample.tabs[4], R.drawable.sym_bookmark, R.drawable.sym_bookmark_fill),
-    Spot(Sample.tabs[5], R.drawable.sym_sticky_note_2, R.drawable.sym_sticky_note_2_fill),
+private val PhotoSpots = listOf(
+    Spot("Photos", R.drawable.sym_photo_library, R.drawable.sym_photo_library_fill),
+    Spot("Search", R.drawable.sym_search, R.drawable.sym_search),
+    Spot("Albums", R.drawable.sym_photo_album, R.drawable.sym_photo_album_fill),
+    Spot("Favorites", R.drawable.sym_favorite, R.drawable.sym_favorite_fill),
+)
+
+private val MailSpots = listOf(
+    Spot("Inbox", R.drawable.sym_inbox, R.drawable.sym_inbox_fill, 24),
+    Spot("Starred", R.drawable.sym_star, R.drawable.sym_star_fill),
+    Spot("Sent", R.drawable.sym_send, R.drawable.sym_send_fill),
+    Spot("Drafts", R.drawable.sym_draft, R.drawable.sym_draft_fill, 2),
+    Spot("Spam", R.drawable.sym_report, R.drawable.sym_report_fill),
+    Spot("Trash", R.drawable.sym_delete, R.drawable.sym_delete_fill),
+)
+
+private val ChatSpots = listOf(
+    Spot("Chats", R.drawable.sym_chat_bubble, R.drawable.sym_chat_bubble_fill, 3),
+    Spot("Calls", R.drawable.sym_call, R.drawable.sym_call_fill, -1),
+    Spot("People", R.drawable.sym_person, R.drawable.sym_person_fill),
+)
+
+private val ClockSpots = listOf(
+    Spot("Alarm", R.drawable.sym_alarm, R.drawable.sym_alarm_fill),
+    Spot("Clock", R.drawable.sym_schedule, R.drawable.sym_schedule_fill),
+    Spot("Timer", R.drawable.sym_hourglass_empty, R.drawable.sym_hourglass_full_fill),
+    Spot("Stopwatch", R.drawable.sym_timer, R.drawable.sym_timer_fill),
+    Spot("Bedtime", R.drawable.sym_bedtime, R.drawable.sym_bedtime_fill),
 )
 
 /** Filled when it is the current place, with a badge until it has been visited. */
@@ -135,8 +169,11 @@ private fun SpotIcon(spot: Spot, selected: Boolean, badge: Boolean = false) {
 private fun Face(index: Int, size: Dp = 40.dp, shape: Shape = CircleShape) =
     PersonPhoto(index, Modifier.size(size).clip(shape), zoom = 0.75f)
 
-private fun person(index: Int) = Sample.people[index.mod(Sample.people.size)]
-private fun first(index: Int) = person(index).name.substringBefore(' ')
+private fun first(index: Int) = Sample.people[index.mod(Sample.people.size)].name.substringBefore(' ')
+
+@Composable
+private fun Line(text: String, modifier: Modifier = Modifier, weight: FontWeight? = null) =
+    Text(text, modifier, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 /** Draws a whole piece of screen smaller, for tiles it would not fit in. */
 @Composable
@@ -150,34 +187,51 @@ private fun Small(width: Dp, height: Dp, by: Float, content: @Composable BoxScop
     content = content,
 )
 
-/** One big picture that changes with the place you are in. */
+/** One row of a list, small enough for a tile. */
 @Composable
-private fun Page(index: Int, modifier: Modifier = Modifier) {
-    val motion = MaterialTheme.motionScheme
-    AnimatedContent(
-        index, modifier.fillMaxSize().padding(12.dp), label = "page",
-        transitionSpec = {
-            fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), 0.92f) togetherWith fadeOut(motion.fastEffectsSpec())
-        },
-    ) { PersonPhoto(it, Modifier.fillMaxSize().clip(MaterialTheme.shapes.extraLarge), zoom = 0.15f, contentDescription = person(it).name) }
+private fun SmallRow(index: Int, text: String) = Row(
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    Face(index, 32.dp)
+    Column {
+        Text(first(index), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
-/** A few connected choices that scroll sideways when they do not fit. */
+/** The screen of the place you are in, which fades over when that changes. */
 @Composable
-private fun Choices(labels: List<String>, picked: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) = Row(
-    modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp),
-    Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+private fun Turn(at: Int, modifier: Modifier = Modifier, content: @Composable (Int) -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(
+        at, modifier.fillMaxSize(), label = "page",
+        transitionSpec = {
+            fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), 0.96f) togetherWith fadeOut(motion.fastEffectsSpec())
+        },
+    ) { content(it) }
+}
+
+/** Connected choices that share the width of the page, on two lines when [perRow] says so. */
+@Composable
+private fun Choices(labels: List<String>, picked: Int, modifier: Modifier = Modifier, perRow: Int = labels.size, onPick: (Int) -> Unit) = Column(
+    modifier.widthIn(max = 520.dp).fillMaxWidth().padding(12.dp),
 ) {
-    labels.forEachIndexed { i, label ->
-        ToggleButton(
-            checked = picked == i,
-            onCheckedChange = { onPick(i) },
-            shapes = when (i) {
-                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-            },
-        ) { Text(label, maxLines = 1) }
+    labels.withIndex().chunked(perRow).forEach { line ->
+        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            line.forEachIndexed { place, (i, label) ->
+                ToggleButton(
+                    checked = picked == i,
+                    onCheckedChange = { onPick(i) },
+                    modifier = Modifier.weight(1f),
+                    shapes = when (place) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        line.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                ) { Line(label) }
+            }
+        }
     }
 }
 
@@ -188,59 +242,278 @@ private fun MarkButton(icon: Int, fill: Int, label: String, modifier: Modifier =
 }
 
 @Composable
-private fun MoreButton() {
+private fun Act(icon: Int, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit = {}) =
+    IconButton(onClick, IconButtonDefaults.shapes(), modifier, enabled) { Sym(icon, description = label) }
+
+@Composable
+private fun MoreButton(vararg items: String) {
     var open by remember { mutableStateOf(false) }
-    var muted by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }, shapes = IconButtonDefaults.shapes()) { Sym(R.drawable.sym_more_vert, description = "More") }
-        DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(
-                { Text(Sample.menu[1]) }, { muted = !muted; open = false },
-                leadingIcon = { Sym(if (muted) R.drawable.sym_check else R.drawable.sym_notifications_off) },
-            )
-            listOf(3 to R.drawable.sym_edit, 5 to R.drawable.sym_download, 8 to R.drawable.sym_settings).forEach { (i, icon) ->
-                DropdownMenuItem({ Text(Sample.menu[i]) }, { open = false }, leadingIcon = { Sym(icon) })
+        Act(R.drawable.sym_more_vert, "More") { open = true }
+        DropdownMenu(open, { open = false }) { items.forEach { DropdownMenuItem({ Text(it) }, { open = false }) } }
+    }
+}
+
+// Photos app
+
+/** Columns at least [min] wide, but never fewer than [count] unless they would be too small to see. */
+private class AtLeast(private val count: Int, private val min: Dp) : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        fun fits(size: Dp) = (availableSize + spacing) / (size.roundToPx() + spacing)
+        val n = fits(min).coerceAtLeast(count).coerceAtMost(fits(48.dp)).coerceAtLeast(1)
+        val room = availableSize - spacing * (n - 1)
+        return List(n) { room / n + if (it < room % n) 1 else 0 }
+    }
+}
+
+private val Thumbs = AtLeast(3, 112.dp)
+private val Covers = AtLeast(2, 160.dp)
+
+private class Album(val name: String, val cover: Int, val count: Int)
+
+private val Albums = listOf(
+    Album("Camera", 4, 412), Album("Family", 9, 138), Album("Friends", 2, 96),
+    Album("Birthday", 7, 41), Album("Work", 12, 24), Album("Summer 2026", 14, 203),
+)
+
+@Composable
+private fun PhotoGrid(added: Int, scroll: Boolean, inner: PaddingValues = PaddingValues()) {
+    val days = listOf("Today" to List(added) { 1000 + added - it } + (0..5), "Yesterday" to (6..11).toList(), "Sunday" to (12..26).toList())
+    LazyVerticalGrid(
+        Thumbs, Modifier.fillMaxSize(), contentPadding = inner, userScrollEnabled = scroll,
+        horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        days.forEach { (day, photos) ->
+            item(day, { GridItemSpan(maxLineSpan) }) { Line(day, Modifier.padding(16.dp, 16.dp, 16.dp, 8.dp), FontWeight.Medium) }
+            items(photos, key = { it }) { PersonPhoto(it, Modifier.animateItem().aspectRatio(1f), contentDescription = first(it)) }
+        }
+    }
+}
+
+@Composable
+private fun PhotoSearch(scroll: Boolean) = Column {
+    val query = rememberTextFieldState()
+    val found = Sample.people.indices.filter { first(it).contains(query.text.trim(), ignoreCase = true) }
+    TextField(
+        query, Modifier.fillMaxWidth().padding(12.dp), placeholder = { Text("Search") }, leadingIcon = { Sym(R.drawable.sym_search) },
+        lineLimits = TextFieldLineLimits.SingleLine, shape = TextFieldDefaults.roundedShape, colors = TextFieldDefaults.tonalColors(),
+    )
+    if (found.isEmpty()) Text("No results", Modifier.padding(28.dp, 12.dp))
+    LazyVerticalGrid(
+        Thumbs, Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, 12.dp + LocalNavBar.current), userScrollEnabled = scroll,
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(found, key = { it }) {
+            Column(Modifier.animateItem(), horizontalAlignment = Alignment.CenterHorizontally) {
+                PersonPhoto(it, Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape), zoom = 0.75f)
+                Line(first(it), Modifier.padding(top = 4.dp))
             }
         }
     }
 }
+
+@Composable
+private fun AlbumGrid(scroll: Boolean) = LazyVerticalGrid(
+    Covers, Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 12.dp + LocalNavBar.current), userScrollEnabled = scroll,
+    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+) {
+    items(Albums) {
+        Column {
+            PersonPhoto(it.cover, Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.large))
+            Line(it.name, Modifier.padding(start = 4.dp, top = 8.dp), FontWeight.Medium)
+            Text("${it.count}", Modifier.padding(start = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun FavoriteGrid(scroll: Boolean) = LazyVerticalGrid(
+    Covers, Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 12.dp + LocalNavBar.current), userScrollEnabled = scroll,
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    items(listOf(3, 10, 1, 13, 6, 8, 15, 5)) {
+        PersonPhoto(it, Modifier.fillMaxWidth().aspectRatio(0.75f).clip(MaterialTheme.shapes.extraLarge), contentDescription = first(it))
+    }
+}
+
+/** The four places of a photos app. */
+@Composable
+private fun PhotosPage(at: Int, modifier: Modifier = Modifier, added: Int = 0, scroll: Boolean = false) = Turn(at, modifier) {
+    when (it) {
+        0 -> PhotoGrid(added, scroll, PaddingValues(bottom = LocalNavBar.current))
+        1 -> PhotoSearch(scroll)
+        2 -> AlbumGrid(scroll)
+        else -> FavoriteGrid(scroll)
+    }
+}
+
+// Mail app
+
+private class Letter(val who: Int, val subject: String, val time: String, val text: String = "", val from: String? = null)
+
+private val Inbox = listOf(
+    Letter(0, "Meeting moved to 3 pm", "16:40", "The meeting on Thursday is moved to 3 pm. The room is the same."),
+    Letter(1, "Invoice for November", "14:15", "The invoice for November is attached. Payment is due on January 15."),
+    Letter(2, "Photos from Saturday", "11:30", "I uploaded the photos from Saturday to the shared folder."),
+    Letter(3, "Lunch on Thursday?", "09:05", "Are you free for lunch on Thursday? I can do any time after 12."),
+    Letter(4, "Updated schedule", "Yesterday", "The schedule for January is updated. Your shifts have not changed."),
+    Letter(5, "Contract, final version", "Yesterday", "This is the final version of the contract. Please sign it by Friday."),
+    Letter(6, "Parking permit", "Dec 21", "Your parking permit is renewed. The new one is valid until December 2027."),
+    Letter(7, "Budget for next year", "Dec 20", "The budget is approved. I will send the details after the holidays."),
+    Letter(8, "Flight times", "Dec 18", "We leave at 10:20 and land at 12:45. Check-in opens the day before."),
+    Letter(9, "Delivery address", "Dec 17", "Can you confirm the delivery address? The package goes out tomorrow."),
+    Letter(10, "Notes from Monday", "Dec 15", "The notes from Monday are attached. Let me know if anything is missing."),
+    Letter(11, "Keys to the office", "Dec 14", "The spare keys are at the front desk. Sign for them when you pick them up."),
+)
+
+private val Folders = listOf(
+    Inbox,
+    listOf(Letter(4, "Updated schedule", "Yesterday"), Letter(8, "Flight times", "Dec 18"), Letter(11, "Keys to the office", "Dec 14")),
+    listOf(
+        Letter(3, "Re: Lunch on Thursday?", "09:12"), Letter(0, "Agenda for Thursday", "Yesterday"),
+        Letter(9, "Re: Delivery address", "Dec 17"), Letter(7, "Travel costs", "Dec 11"),
+    ),
+    listOf(Letter(5, "Re: Contract, final version", "Yesterday"), Letter(10, "Questions about the lease", "Dec 12")),
+    listOf(
+        Letter(-1, "You have won a prize", "Dec 22", from = "Rewards"), Letter(-1, "Your account will be closed", "Dec 19", from = "Account support"),
+        Letter(-1, "Cheap loans today", "Dec 16", from = "Loan office"),
+    ),
+    listOf(Letter(6, "Old parking permit", "Dec 10"), Letter(12, "Office closed on Monday", "Dec 4")),
+)
+
+/** The picture of a sender who has none. */
+@Composable
+private fun Unknown() = Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape), Alignment.Center) {
+    Sym(R.drawable.sym_person_fill, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The mail in one folder. As much of it as fits, unless it may [scroll]. */
+@Composable
+private fun MailPage(at: Int, modifier: Modifier = Modifier, scroll: Boolean = false) = Turn(at, modifier) { folder ->
+    BoxWithConstraints {
+        val roomy = maxWidth >= 260.dp
+        val fits = (maxHeight / (72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))).toInt()
+        val mail = Folders[folder].let { if (scroll) it else it.take(fits) }
+        LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = scroll) {
+            items(mail) {
+                ListItem(
+                    leadingContent = if (roomy) ({ if (it.from == null) Face(it.who) else Unknown() }) else null,
+                    trailingContent = if (roomy) ({ Text(it.time) }) else null,
+                    supportingContent = { Line(it.subject) },
+                ) { Line(it.from ?: first(it.who)) }
+            }
+        }
+    }
+}
+
+// Chats, calls and people
+
+private val Messages = listOf("See you at 6", "Thanks", "I sent the file", "Call me later")
+
+private class Ring(val who: Int, val kind: String, val time: String)
+
+private val Rings = listOf(Ring(4, "Missed", "14:20"), Ring(1, "Outgoing", "11:05"), Ring(6, "Incoming", "09:48"), Ring(2, "Missed", "Yesterday"))
+
+@Composable
+private fun CallRows(calls: List<Ring>) = Column {
+    calls.forEach {
+        val missed = it.kind == "Missed"
+        val icon = if (missed) R.drawable.sym_call_missed else if (it.kind == "Outgoing") R.drawable.sym_call_made else R.drawable.sym_call_received
+        ListItem(
+            leadingContent = { Face(it.who) },
+            trailingContent = { Text(it.time) },
+            supportingContent = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Sym(icon, Modifier.size(16.dp), tint = if (missed) MaterialTheme.colorScheme.error else LocalContentColor.current)
+                    Line(it.kind)
+                }
+            },
+        ) { Line(first(it.who)) }
+    }
+}
+
+@Composable
+private fun ChatsPage(at: Int) = when (at) {
+    0 -> Column {
+        Messages.forEachIndexed { i, text ->
+            ListItem(
+                leadingContent = { Face(i) }, supportingContent = { Line(text) }, trailingContent = { Text(Inbox[i].time) },
+            ) { Line(first(i), weight = if (i < 2) FontWeight.Bold else null) }
+        }
+    }
+    1 -> CallRows(Rings)
+    else -> Column {
+        repeat(4) { i -> ListItem(leadingContent = { Face(i + 7) }, trailingContent = { Act(R.drawable.sym_call, "Call") }) { Line(first(i + 7)) } }
+    }
+}
+
+// Files and settings
+
+private class Doc(val name: String, val megabytes: Double) {
+    val size = if (megabytes >= 1000) "%.1f GB".format(Locale.ROOT, megabytes / 1000) else "%.1f MB".format(Locale.ROOT, megabytes)
+}
+
+private class FileKind(val label: String, val icon: Int, val files: List<Doc>)
+
+private val Kinds = listOf(
+    FileKind("Images", R.drawable.sym_image, listOf(Doc("IMG_2041.jpg", 3.2), Doc("IMG_2038.jpg", 2.9), Doc("Scan 14.png", 1.1))),
+    FileKind("Videos", R.drawable.sym_movie, listOf(Doc("VID_0312.mp4", 1240.0), Doc("VID_0309.mp4", 310.5), Doc("Screen recording.mp4", 48.2))),
+    FileKind("Audio", R.drawable.sym_music_note, listOf(Doc("Recording 7.m4a", 12.4), Doc("Recording 6.m4a", 8.1), Doc("Voicemail.m4a", 0.9))),
+    FileKind("Documents", R.drawable.sym_description, listOf(Doc("Contract.pdf", 0.8), Doc("Invoice November.pdf", 0.2), Doc("Budget.xlsx", 0.4))),
+    FileKind("Archives", R.drawable.sym_folder_zip, emptyList()),
+    FileKind("Apps", R.drawable.sym_android, listOf(Doc("calculator.apk", 6.3), Doc("notes.apk", 14.7), Doc("camera.apk", 38.0))),
+)
+
+private val Files = Kinds.flatMap { kind -> kind.files.map { kind to it } }
+
+@Composable
+private fun FileRow(icon: Int, file: Doc, modifier: Modifier = Modifier) =
+    ListItem(modifier, leadingContent = { Sym(icon) }, supportingContent = { Text(file.size) }) { Line(file.name) }
+
+private val Settings = listOf(
+    Triple(R.drawable.sym_wifi, "Network", "Wi-Fi on"),
+    Triple(R.drawable.sym_bluetooth, "Connected devices", "Bluetooth on"),
+    Triple(R.drawable.sym_apps, "Apps", "48 installed"),
+    Triple(R.drawable.sym_notifications, "Notifications", "On"),
+    Triple(R.drawable.sym_battery_android_full, "Battery", "82%"),
+    Triple(R.drawable.sym_storage, "Storage", "66% used"),
+    Triple(R.drawable.sym_volume_up, "Sound", "Volume 60%"),
+    Triple(R.drawable.sym_light_mode, "Display", "Dark theme off"),
+    Triple(R.drawable.sym_lock, "Security", "Screen lock on"),
+    Triple(R.drawable.sym_location_on, "Location", "On"),
+    Triple(R.drawable.sym_person, "Accounts", "2 accounts"),
+    Triple(R.drawable.sym_language, "Language", "English"),
+    Triple(R.drawable.sym_info, "About phone", "Android 17"),
+)
+
+private val Usage = listOf(
+    Triple(R.drawable.sym_image, "Photos", "31 GB"), Triple(R.drawable.sym_apps, "Apps", "24 GB"),
+    Triple(R.drawable.sym_movie, "Videos", "13 GB"), Triple(R.drawable.sym_android, "System", "11 GB"),
+    Triple(R.drawable.sym_music_note, "Audio", "4 GB"), Triple(R.drawable.sym_description, "Documents", "1 GB"),
+)
+
+private val ContactRows = listOf(
+    Triple(R.drawable.sym_call, "555 0142", "Mobile"),
+    Triple(R.drawable.sym_call, "555 0187", "Work"),
+    Triple(R.drawable.sym_mail, "name@example.com", "Home"),
+    Triple(R.drawable.sym_mail, "name@work.example.com", "Work"),
+    Triple(R.drawable.sym_location_on, "12 Example Street", "Home"),
+    Triple(R.drawable.sym_location_on, "200 Example Road", "Work"),
+    Triple(R.drawable.sym_cake, "March 14", "Birthday"),
+    Triple(R.drawable.sym_group, "Family", "Group"),
+    Triple(R.drawable.sym_music_note, "Default", "Ringtone"),
+)
 
 // Top app bar
 
-/** A screen with one bar over a list. [bar] gets the way back to the top for its arrow. */
+/** A screen with one bar over it. */
 @Composable
-private fun UnderBar(behavior: TopAppBarScrollBehavior, height: Dp = 400.dp, shift: Int = 0, bar: @Composable (toTop: () -> Unit) -> Unit) = MiniScreen(height) {
-    val list = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    val motion = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val toTop: () -> Unit = {
-        scope.launch { list.animateScrollToItem(0); behavior.state.contentOffset = 0f }
-        scope.launch { animate(behavior.state.heightOffset, 0f, animationSpec = motion) { v, _ -> behavior.state.heightOffset = v } }
-    }
-    Scaffold(Modifier.nestedScroll(behavior.nestedScrollConnection), topBar = { bar(toTop) }) { inner ->
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = inner) {
-            items(20) { i ->
-                ListItem(
-                    leadingContent = { Face(i + shift, 48.dp) },
-                    supportingContent = { Text(person(i + shift).note) },
-                ) { Text(person(i + shift).name) }
-            }
-        }
-    }
-}
+private fun UnderBar(behavior: TopAppBarScrollBehavior, bar: @Composable () -> Unit, body: @Composable (PaddingValues) -> Unit) =
+    Scaffold(Modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection), topBar = bar) { body(it) }
 
 @Composable
-private fun UpButton(toTop: () -> Unit) =
-    IconButton(toTop, shapes = IconButtonDefaults.shapes()) { Sym(R.drawable.sym_arrow_back, description = "Back") }
-
-@Composable
-private fun RowScope.BarActions() {
-    MarkButton(R.drawable.sym_favorite, R.drawable.sym_favorite_fill, "Favorite")
-    MoreButton()
-}
-
-@Composable
-private fun BigTitle(text: String) = Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun Rows(inner: PaddingValues, content: LazyListScope.() -> Unit) =
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = inner, content = content)
 
 private val TopBars = element(
     name = "Top app bar",
@@ -259,74 +532,90 @@ private val TopBars = element(
         }
         Column(Modifier.fillMaxSize()) {
             MediumFlexibleTopAppBar(
-                title = { BigTitle(Sample.places[1].name) },
-                navigationIcon = { IconButton({}) { Sym(R.drawable.sym_arrow_back) } },
-                actions = { IconButton({}) { Sym(if (on) R.drawable.sym_favorite_fill else R.drawable.sym_favorite) } },
+                title = { Line("Inbox") },
+                navigationIcon = { IconButton({}) { Sym(R.drawable.sym_menu) } },
+                actions = { IconButton({}) { Sym(R.drawable.sym_search) } },
                 scrollBehavior = behavior,
             )
-            Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp)) {
-                repeat(4) { PersonPhoto(it, Modifier.weight(1f).fillMaxHeight().clip(MaterialTheme.shapes.medium), zoom = 0.5f) }
-            }
+            Column(Modifier.fillMaxWidth().weight(1f).clipToBounds()) { repeat(2) { SmallRow(it, Inbox[it].subject) } }
         }
     },
 ) {
-    specimen("TopAppBar", "enterAlwaysScrollBehavior", bleed = true) {
+    screen("TopAppBar", "enterAlwaysScrollBehavior", ownBar = true) {
         val behavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-        UnderBar(behavior) { up ->
+        UnderBar(behavior, {
             TopAppBar(
-                title = { BigTitle(Sample.places[0].name) },
-                subtitle = { BigTitle(Sample.places[0].area) },
-                navigationIcon = { UpButton(up) }, actions = { BarActions() }, scrollBehavior = behavior,
+                title = { Line("Photos") }, subtitle = { Line("412 items") }, navigationIcon = { BackButton() },
+                actions = { Act(R.drawable.sym_search, "Search"); MoreButton("Select", "Sort by", "Settings") }, scrollBehavior = behavior,
             )
-        }
+        }) { PhotoGrid(0, scroll = true, it) }
     }
-    specimen("CenterAlignedTopAppBar", "pinnedScrollBehavior", bleed = true) {
+    screen("CenterAlignedTopAppBar", "pinnedScrollBehavior", ownBar = true) {
         val behavior = TopAppBarDefaults.pinnedScrollBehavior()
-        UnderBar(behavior, shift = 3) { up ->
+        UnderBar(behavior, {
             CenterAlignedTopAppBar(
-                title = { BigTitle(Sample.places[1].name) },
-                navigationIcon = { UpButton(up) }, actions = { MoreButton() }, scrollBehavior = behavior,
+                title = { Line("Settings") }, navigationIcon = { BackButton() }, actions = { Act(R.drawable.sym_search, "Search") }, scrollBehavior = behavior,
             )
+        }) { inner ->
+            Rows(inner) {
+                items(Settings) { (icon, title, value) -> ListItem(leadingContent = { Sym(icon) }, supportingContent = { Text(value) }) { Line(title) } }
+            }
         }
     }
-    specimen("MediumTopAppBar", "exitUntilCollapsedScrollBehavior", bleed = true) {
+    screen("MediumTopAppBar", "exitUntilCollapsedScrollBehavior", ownBar = true) {
         val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-        UnderBar(behavior, shift = 5) { up ->
+        UnderBar(behavior, {
             MediumTopAppBar(
-                title = { BigTitle(Sample.places[3].name) },
-                navigationIcon = { UpButton(up) }, actions = { BarActions() }, scrollBehavior = behavior,
+                title = { Line("Storage") }, navigationIcon = { BackButton() }, actions = { MoreButton("Refresh", "Clear cache") }, scrollBehavior = behavior,
             )
+        }) { inner ->
+            Rows(inner) {
+                item {
+                    Column(Modifier.padding(16.dp, 8.dp, 16.dp, 16.dp), Arrangement.spacedBy(12.dp)) {
+                        Text("84 GB of 128 GB used", style = MaterialTheme.typography.titleMedium)
+                        LinearProgressIndicator({ 84f / 128f }, Modifier.fillMaxWidth())
+                    }
+                }
+                items(Usage) { (icon, title, size) -> ListItem(leadingContent = { Sym(icon) }, trailingContent = { Text(size) }) { Line(title) } }
+                item { Text("Large files", Modifier.padding(16.dp, 24.dp, 16.dp, 8.dp), style = MaterialTheme.typography.titleMedium) }
+                items(Files.sortedByDescending { it.second.megabytes }.take(6)) { (kind, file) -> FileRow(kind.icon, file) }
+            }
         }
     }
-    specimen("LargeTopAppBar", "exitUntilCollapsedScrollBehavior", bleed = true) {
+    screen("LargeTopAppBar", "exitUntilCollapsedScrollBehavior", ownBar = true) {
         val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-        UnderBar(behavior, 440.dp, 7) { up ->
+        UnderBar(behavior, {
             LargeTopAppBar(
-                title = { BigTitle(Sample.places[6].name) },
-                navigationIcon = { UpButton(up) }, actions = { BarActions() }, scrollBehavior = behavior,
+                title = { Line("Contacts") }, navigationIcon = { BackButton() },
+                actions = { Act(R.drawable.sym_search, "Search"); Act(R.drawable.sym_person_add, "Add contact") }, scrollBehavior = behavior,
             )
+        }) { inner ->
+            Rows(inner) { items(Sample.people.indices.sortedBy { first(it) }) { ListItem(leadingContent = { Face(it) }) { Line(first(it)) } } }
         }
     }
-    specimen("MediumFlexibleTopAppBar", "titleHorizontalAlignment", bleed = true) {
+    screen("MediumFlexibleTopAppBar", "titleHorizontalAlignment", ownBar = true) {
         val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-        UnderBar(behavior, 440.dp, 9) { up ->
+        var bySize by remember { mutableStateOf(false) }
+        val files = if (bySize) Files.sortedByDescending { it.second.megabytes } else Files.sortedBy { it.second.name.lowercase() }
+        UnderBar(behavior, {
             MediumFlexibleTopAppBar(
-                title = { BigTitle(Sample.places[5].name) },
-                subtitle = { BigTitle(Sample.places[5].area) },
-                navigationIcon = { UpButton(up) }, actions = { MoreButton() },
+                title = { Line("Downloads") }, subtitle = { Line("${Files.size} files") }, navigationIcon = { BackButton() },
+                actions = { Act(R.drawable.sym_sort, if (bySize) "Sort by name" else "Sort by size") { bySize = !bySize } },
                 titleHorizontalAlignment = Alignment.CenterHorizontally, scrollBehavior = behavior,
             )
+        }) { inner ->
+            Rows(inner) { items(files, key = { it.second.name }) { (kind, file) -> FileRow(kind.icon, file, Modifier.animateItem()) } }
         }
     }
-    specimen("LargeFlexibleTopAppBar", "topAppBarColors", bleed = true) {
+    screen("LargeFlexibleTopAppBar", "topAppBarColors", ownBar = true) {
         val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+        val unread = remember { mutableStateListOf(0, 1, 3) }
         val c = MaterialTheme.colorScheme
         val ink = lerp(c.onPrimaryContainer, c.onPrimary, behavior.state.collapsedFraction.coerceIn(0f, 1f))
-        UnderBar(behavior, 480.dp, 11) { up ->
+        UnderBar(behavior, {
             LargeFlexibleTopAppBar(
-                title = { BigTitle(Sample.places[2].name) },
-                subtitle = { BigTitle(Sample.places[2].area) },
-                navigationIcon = { UpButton(up) }, actions = { BarActions() }, scrollBehavior = behavior,
+                title = { Line("Inbox") }, subtitle = { Line("${unread.size} unread") }, navigationIcon = { BackButton() },
+                actions = { Act(R.drawable.sym_search, "Search"); MoreButton("Select", "Sort by", "Settings") }, scrollBehavior = behavior,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = c.primaryContainer, scrolledContainerColor = c.primary,
                     navigationIconContentColor = ink,
@@ -335,11 +624,22 @@ private val TopBars = element(
                     actionIconContentColor = ink,
                 ),
             )
+        }) { inner ->
+            Rows(inner) {
+                items(Inbox.size) { i ->
+                    val weight = if (i in unread) FontWeight.Bold else null
+                    ListItem(
+                        onClick = { if (!unread.remove(i)) unread.add(i) },
+                        leadingContent = { Face(Inbox[i].who) }, trailingContent = { Text(Inbox[i].time) },
+                        supportingContent = { Line(Inbox[i].subject, weight = weight) },
+                    ) { Line(first(Inbox[i].who), weight = weight) }
+                }
+            }
         }
     }
-    specimen("TwoRowsTopAppBar", bleed = true) {
+    screen("TwoRowsTopAppBar", ownBar = true) {
         val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-        UnderBar(behavior, 520.dp, 1) { up ->
+        UnderBar(behavior, {
             TwoRowsTopAppBar(
                 title = { expanded ->
                     if (expanded) {
@@ -350,34 +650,32 @@ private val TopBars = element(
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Face(0, 36.dp)
-                            BigTitle(first(0))
+                            Line(first(0))
                         }
                     }
                 },
-                navigationIcon = { UpButton(up) }, actions = { BarActions() },
+                navigationIcon = { BackButton() },
+                actions = {
+                    Act(R.drawable.sym_edit, "Edit")
+                    MarkButton(R.drawable.sym_star, R.drawable.sym_star_fill, "Favorite")
+                    MoreButton("Share", "Block", "Delete")
+                },
                 collapsedHeight = 64.dp, expandedHeight = 192.dp, scrollBehavior = behavior,
             )
+        }) { inner ->
+            Rows(inner) {
+                items(ContactRows) { (icon, value, type) -> ListItem(leadingContent = { Sym(icon) }, supportingContent = { Text(type) }) { Line(value) } }
+            }
         }
     }
 }
 
 // Bottom app bar
 
-private val Marks = listOf(
-    Triple(R.drawable.sym_favorite, R.drawable.sym_favorite_fill, "Favorite"),
-    Triple(R.drawable.sym_bookmark, R.drawable.sym_bookmark_fill, "Save"),
-    Triple(R.drawable.sym_push_pin, R.drawable.sym_push_pin_fill, "Pin"),
-    Triple(R.drawable.sym_notifications, R.drawable.sym_notifications_fill, "Notify"),
-    Triple(R.drawable.sym_star, R.drawable.sym_star_fill, "Star"),
+private val Shopping = listOf(
+    "Milk", "Eggs", "Bread", "Butter", "Cheese", "Rice", "Pasta", "Tomatoes", "Onions", "Potatoes",
+    "Carrots", "Apples", "Bananas", "Coffee", "Sugar", "Flour", "Olive oil", "Soap", "Toothpaste", "Paper towels",
 )
-
-@Composable
-private fun PhotoFeed(inner: PaddingValues, shift: Int = 0) = LazyColumn(
-    Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, inner.calculateBottomPadding() + 12.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-) {
-    items(8) { i -> PersonPhoto(i + shift, Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.extraLarge), zoom = 0.1f, contentDescription = person(i + shift).name) }
-}
 
 private val BottomBars = element(
     name = "Bottom app bar",
@@ -391,54 +689,89 @@ private val BottomBars = element(
             }
             BottomAppBar(
                 actions = {
-                    Marks.take(4).forEachIndexed { i, (icon, fill) ->
-                        IconToggleButton(beat % 4 == i, {}) { Sym(if (beat % 4 == i) fill else icon) }
-                    }
+                    IconButton({}) { Sym(R.drawable.sym_share) }
+                    IconToggleButton(on, {}) { Sym(if (on) R.drawable.sym_favorite_fill else R.drawable.sym_favorite) }
+                    IconButton({}) { Sym(R.drawable.sym_delete) }
                 },
-                floatingActionButton = { FloatingActionButton({}, elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()) { Sym(R.drawable.sym_add) } },
+                floatingActionButton = { FloatingActionButton({}, elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()) { Sym(R.drawable.sym_edit) } },
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )
         }
     },
 ) {
-    specimen("BottomAppBar", "exitAlwaysScrollBehavior", bleed = true) {
-        MiniScreen(480.dp) {
-            val behavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
-            var added by remember { mutableIntStateOf(0) }
-            Scaffold(
-                Modifier.nestedScroll(behavior.nestedScrollConnection),
-                bottomBar = {
-                    BottomAppBar(
-                        actions = { Marks.take(4).forEach { (icon, fill, label) -> MarkButton(icon, fill, label) } },
-                        floatingActionButton = {
-                            FloatingActionButton(
-                                { added++ }, containerColor = BottomAppBarDefaults.bottomAppBarFabColor,
-                                elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
-                            ) { Sym(R.drawable.sym_shuffle, description = "Shuffle") }
-                        },
-                        scrollBehavior = behavior,
-                    )
-                },
-            ) { inner -> PhotoFeed(inner, added) }
+    screen("BottomAppBar", "exitAlwaysScrollBehavior", ownBar = true) {
+        val behavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
+        var at by remember { mutableIntStateOf(0) }
+        val name = "IMG_${2041 + at}.jpg"
+        Scaffold(
+            Modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection),
+            topBar = { TopAppBar({ Line(name) }, navigationIcon = { BackButton() }) },
+            bottomBar = {
+                BottomAppBar(
+                    actions = {
+                        Act(R.drawable.sym_share, "Share")
+                        key(at) { MarkButton(R.drawable.sym_favorite, R.drawable.sym_favorite_fill, "Favorite") }
+                        Act(R.drawable.sym_delete, "Delete") { at++ }
+                    },
+                    floatingActionButton = {
+                        FloatingActionButton(
+                            {}, containerColor = BottomAppBarDefaults.bottomAppBarFabColor,
+                            elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
+                        ) { Sym(R.drawable.sym_edit, description = "Edit") }
+                    },
+                    scrollBehavior = behavior,
+                )
+            },
+        ) { inner ->
+            Rows(inner) {
+                item { PersonPhoto(at, Modifier.fillMaxWidth().height(420.dp), contentDescription = first(at)) }
+                item { ListItem(leadingContent = { Face(at) }) { Line(first(at)) } }
+                item { ListItem(leadingContent = { Sym(R.drawable.sym_calendar_month) }, supportingContent = { Text("14:32") }) { Line("December 20, 2026") } }
+                item { ListItem(leadingContent = { Sym(R.drawable.sym_image) }, supportingContent = { Text("3.2 MB, 4080 x 3072") }) { Line(name) } }
+                item { ListItem(leadingContent = { Sym(R.drawable.sym_photo_camera) }, supportingContent = { Text("ISO 64, 6.9 mm") }) { Line("f/1.9, 1/120 s") } }
+                item { ListItem(leadingContent = { Sym(R.drawable.sym_photo_album) }, supportingContent = { Text("138 items") }) { Line("Family") } }
+                item {
+                    Row(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+                        (1..3).forEach { i ->
+                            PersonPhoto(
+                                at + i, Modifier.weight(1f).height(120.dp).clip(MaterialTheme.shapes.large).clickable { at += i }, contentDescription = first(at + i),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
-    specimen("FlexibleBottomAppBar", "exitAlwaysScrollBehavior", bleed = true) {
-        MiniScreen(480.dp) {
-            val behavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
-            var shift by remember { mutableIntStateOf(8) }
-            Scaffold(
-                Modifier.nestedScroll(behavior.nestedScrollConnection),
-                bottomBar = {
-                    FlexibleBottomAppBar(scrollBehavior = behavior) {
-                        Marks.take(2).forEach { (icon, fill, label) -> MarkButton(icon, fill, label) }
-                        FilledIconButton(
-                            { shift++ }, IconButtonDefaults.shapes(),
-                            Modifier.size(IconButtonDefaults.smallContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
-                        ) { Sym(R.drawable.sym_shuffle, description = "Shuffle") }
-                        Marks.takeLast(2).forEach { (icon, fill, label) -> MarkButton(icon, fill, label) }
-                    }
-                },
-            ) { inner -> PhotoFeed(inner, shift) }
+    screen("FlexibleBottomAppBar", "exitAlwaysScrollBehavior", ownBar = true) {
+        val behavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
+        var left by remember { mutableStateOf(Shopping) }
+        var done by remember { mutableStateOf(setOf("Eggs", "Coffee")) }
+        var removed by remember { mutableStateOf(emptyList<String>()) }
+        Scaffold(
+            Modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection),
+            topBar = { TopAppBar({ Line("Shopping list") }, navigationIcon = { BackButton() }) },
+            bottomBar = {
+                FlexibleBottomAppBar(scrollBehavior = behavior) {
+                    MarkButton(R.drawable.sym_push_pin, R.drawable.sym_push_pin_fill, "Pin")
+                    Act(R.drawable.sym_share, "Share")
+                    FilledIconButton(
+                        { done = if (done.containsAll(left)) emptySet() else left.toSet() }, IconButtonDefaults.shapes(),
+                        Modifier.size(IconButtonDefaults.smallContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
+                    ) { Sym(R.drawable.sym_done_all, description = "Check all") }
+                    Act(R.drawable.sym_undo, "Undo", enabled = removed.isNotEmpty()) { left = Shopping.filter { it in left || it in removed }; removed = emptyList() }
+                    Act(R.drawable.sym_delete_sweep, "Delete checked", enabled = left.any { it in done }) { removed = left.filter { it in done }; left = left - removed.toSet() }
+                }
+            },
+        ) { inner ->
+            Rows(inner) {
+                items(left, key = { it }) { thing ->
+                    val checked = thing in done
+                    ListItem(
+                        checked = checked, onCheckedChange = { done = if (it) done + thing else done - thing }, modifier = Modifier.animateItem(),
+                        leadingContent = { Checkbox(checked, null) },
+                    ) { Text(thing, textDecoration = if (checked) TextDecoration.LineThrough else null) }
+                }
+            }
         }
     }
     specimen("BottomAppBarDefaults.FlexibleHorizontalArrangement", "FlexibleFixedHorizontalArrangement", "FlexibleBottomAppBar", bleed = true) {
@@ -452,13 +785,15 @@ private val BottomBars = element(
             Choices(ways.map { it.first }, way) { way = it }
             LookaheadScope {
                 val c = MaterialTheme.colorScheme
+                val slide = Modifier.animateBounds(this, boundsTransform = { _, _ -> motion })
                 FlexibleBottomAppBar(
                     containerColor = c.secondaryContainer, contentColor = c.onSecondaryContainer,
                     horizontalArrangement = ways[way].second, windowInsets = WindowInsets(0),
                 ) {
-                    Marks.take(3).forEach { (icon, fill, label) ->
-                        MarkButton(icon, fill, label, Modifier.animateBounds(this@LookaheadScope, boundsTransform = { _, _ -> motion }))
-                    }
+                    Act(R.drawable.sym_share, "Share", slide)
+                    Act(R.drawable.sym_edit, "Edit", slide)
+                    MarkButton(R.drawable.sym_favorite, R.drawable.sym_favorite_fill, "Favorite", slide)
+                    Act(R.drawable.sym_delete, "Delete", slide)
                 }
             }
         }
@@ -467,14 +802,34 @@ private val BottomBars = element(
 
 // App bar row
 
-@Composable
-private fun rememberMarks() = remember { mutableStateListOf(true, false, false, false, false, false) }
+private val Styles = listOf(
+    R.drawable.sym_format_bold to "Bold", R.drawable.sym_format_italic to "Italic", R.drawable.sym_format_underlined to "Underline",
+    R.drawable.sym_strikethrough_s to "Strikethrough", R.drawable.sym_format_ink_highlighter to "Highlight",
+)
 
-private fun AppBarScope.marks(on: MutableList<Boolean>) {
-    Marks.forEachIndexed { i, (icon, fill, label) ->
-        toggleableItem(on[i], { on[i] = it }, { Sym(if (on[i]) fill else icon) }, label)
-    }
-    clickableItem({ on.indices.forEach { on[it] = false } }, { Sym(R.drawable.sym_restart_alt) }, "Reset", enabled = on.any { it })
+@Composable
+private fun rememberStyles() = remember { mutableStateListOf(true, false, false, false, false) }
+
+private fun AppBarScope.styles(on: MutableList<Boolean>) {
+    Styles.forEachIndexed { i, (icon, label) -> toggleableItem(on[i], { on[i] = it }, { Sym(icon) }, label) }
+    clickableItem({ on.indices.forEach { on[it] = false } }, { Sym(R.drawable.sym_format_clear) }, "Clear formatting", enabled = on.any { it })
+}
+
+/** The line of text that the actions change. */
+@Composable
+private fun Styled(on: List<Boolean>, style: TextStyle = MaterialTheme.typography.titleLarge) {
+    val c = MaterialTheme.colorScheme
+    Text(
+        "Meeting at 3 pm",
+        style = style.copy(
+            fontWeight = if (on[0]) FontWeight.Bold else FontWeight.Normal,
+            fontStyle = if (on[1]) FontStyle.Italic else FontStyle.Normal,
+            textDecoration = TextDecoration.combine(listOfNotNull(TextDecoration.Underline.takeIf { on[2] }, TextDecoration.LineThrough.takeIf { on[3] })),
+            background = if (on[4]) c.tertiaryContainer else Color.Unspecified,
+            color = if (on[4]) c.onTertiaryContainer else c.onSurface,
+        ),
+        maxLines = 1,
+    )
 }
 
 private val BarRows = element(
@@ -482,75 +837,108 @@ private val BarRows = element(
     icon = R.drawable.sym_more_horiz,
     keywords = "overflow menu actions adaptive column",
     tile = {
-        val marks = rememberMarks()
+        val styles = rememberStyles()
         val width by animateDpAsState(if (on) 104.dp else 152.dp, MaterialTheme.motionScheme.slowSpatialSpec(), label = "width")
-        Surface(Modifier.width(width), CircleShape, MaterialTheme.colorScheme.secondaryContainer) {
-            AppBarRow(Modifier.padding(4.dp)) { marks(marks) }
+        Stack(gap = 12.dp) {
+            Styled(styles, MaterialTheme.typography.titleMedium)
+            Surface(Modifier.width(width), CircleShape, MaterialTheme.colorScheme.secondaryContainer) {
+                AppBarRow(Modifier.padding(4.dp)) { styles(styles) }
+            }
         }
     },
 ) {
     specimen("AppBarRow", "clickableItem", "toggleableItem") {
-        val marks = rememberMarks()
-        BoxWithConstraints(Modifier.fillMaxWidth(), Alignment.CenterStart) {
-            val most = minOf(maxWidth - 48.dp, 320.dp)
-            val density = LocalDensity.current
-            var width by remember(most) { mutableStateOf(most * 0.7f) }
-            val touch = remember { MutableInteractionSource() }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(Modifier.width(width), CircleShape, MaterialTheme.colorScheme.secondaryContainer) {
-                    AppBarRow(Modifier.padding(8.dp)) { marks(marks) }
+        val styles = rememberStyles()
+        Stack {
+            Styled(styles)
+            BoxWithConstraints(Modifier.fillMaxWidth(), Alignment.CenterStart) {
+                val most = minOf(maxWidth - 48.dp, 320.dp)
+                val density = LocalDensity.current
+                var width by remember(most) { mutableStateOf(most * 0.7f) }
+                val touch = remember { MutableInteractionSource() }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(Modifier.width(width), CircleShape, MaterialTheme.colorScheme.secondaryContainer) {
+                        AppBarRow(Modifier.padding(8.dp)) { styles(styles) }
+                    }
+                    Box(
+                        Modifier.size(48.dp, 64.dp).draggable(
+                            rememberDraggableState { by -> width = (width + with(density) { by.toDp() }).coerceIn(112.dp, most) },
+                            Orientation.Horizontal, interactionSource = touch,
+                        ),
+                        Alignment.Center,
+                    ) { VerticalDragHandle(interactionSource = touch) }
                 }
-                Box(
-                    Modifier.size(48.dp, 64.dp).draggable(
-                        rememberDraggableState { by -> width = (width + with(density) { by.toDp() }).coerceIn(112.dp, most) },
-                        Orientation.Horizontal, interactionSource = touch,
-                    ),
-                    Alignment.Center,
-                ) { VerticalDragHandle(interactionSource = touch) }
             }
         }
     }
     specimen("maxItemCount", "AppBarRow") {
-        val marks = rememberMarks()
+        val styles = rememberStyles()
         var most by remember { mutableIntStateOf(1) }
         Stack {
+            Styled(styles)
             Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.tertiaryContainer) {
-                AppBarRow(Modifier.padding(8.dp), maxItemCount = most + 2) { marks(marks) }
+                AppBarRow(Modifier.padding(8.dp), maxItemCount = most + 2) { styles(styles) }
             }
             Choices(listOf("2", "3", "4", "5"), most) { most = it }
         }
     }
     specimen("AppBarOverflowIndicator", "AppBarMenuState", "AppBarRow") {
-        val marks = rememberMarks()
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-            AppBarRow(
-                Modifier.padding(8.dp), maxItemCount = 4,
-                overflowIndicator = {
-                    AppBarOverflowIndicator(it, shape = MaterialShapes.Cookie9Sided.toShape(), colors = IconButtonDefaults.filledIconButtonColors())
-                },
-            ) { marks(marks) }
+        val styles = rememberStyles()
+        Stack {
+            Styled(styles)
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                AppBarRow(
+                    Modifier.padding(8.dp), maxItemCount = 4,
+                    overflowIndicator = {
+                        AppBarOverflowIndicator(it, shape = MaterialShapes.Cookie9Sided.toShape(), colors = IconButtonDefaults.filledIconButtonColors())
+                    },
+                ) { styles(styles) }
+            }
         }
     }
     specimen("AppBarColumn", "AppBarColumnScope") {
-        val marks = rememberMarks()
-        val height = rememberSliderState(200f, trackRange = 112f..312f)
-        Row(Modifier.height(312.dp), Arrangement.spacedBy(32.dp), Alignment.CenterVertically) {
-            Box(Modifier.width(64.dp).fillMaxHeight(), Alignment.TopCenter) {
-                Surface(Modifier.height(height.value.dp), CircleShape, MaterialTheme.colorScheme.primaryContainer) {
-                    AppBarColumn(Modifier.padding(8.dp)) { marks(marks) }
+        val styles = rememberStyles()
+        var tall by remember { mutableIntStateOf(1) }
+        val height by animateDpAsState(listOf(112.dp, 208.dp, 304.dp)[tall], MaterialTheme.motionScheme.defaultSpatialSpec(), label = "height")
+        Stack {
+            Row(Modifier.height(312.dp), Arrangement.spacedBy(24.dp)) {
+                Surface(Modifier.width(64.dp).height(height), CircleShape, MaterialTheme.colorScheme.primaryContainer) {
+                    AppBarColumn(Modifier.padding(8.dp)) { styles(styles) }
                 }
+                Box(Modifier.padding(top = 16.dp)) { Styled(styles) }
             }
-            VerticalSlider(height, { height.value = it }, Modifier.fillMaxHeight())
+            Choices(listOf("Short", "Medium", "Tall"), tall) { tall = it }
         }
     }
 }
 
 // Tab
 
+private class Section(val name: String, vararg val stories: String)
+
+private val News = listOf(
+    Section("Top stories", "Parliament passes next year's budget", "Storm expected on the west coast", "Train fares to rise in January"),
+    Section("World", "Leaders meet for climate talks", "Border crossing reopens after repairs", "Two countries sign trade agreement"),
+    Section("Business", "Central bank keeps rate unchanged", "Oil price falls for third week", "Retail sales up 2 percent"),
+    Section("Technology", "New chip plant to open in 2028", "Browser update fixes security flaw", "Phone sales fall for second year"),
+    Section("Sports", "Home team wins 2 to 1", "Marathon route announced", "Coach to leave after the season"),
+    Section("Science", "Probe enters orbit around Mars", "Study links sleep to memory", "New species of frog found"),
+    Section("Health", "Flu season starts early", "Hospitals to hire 500 nurses", "Shorter wait for eye tests"),
+)
+
+/** One page per tab, moved by the tabs or by a sideways drag. */
 @Composable
-private fun Pages(pager: PagerState, shift: Int, height: Dp = 260.dp) = HorizontalPager(
-    pager, Modifier.fillMaxWidth().height(height), contentPadding = PaddingValues(12.dp), pageSpacing = 12.dp,
-) { i -> PersonPhoto(i + shift, Modifier.fillMaxSize().clip(MaterialTheme.shapes.extraLarge), zoom = 0.1f, contentDescription = person(i + shift).name) }
+private fun Pages(pager: PagerState, height: Dp, page: @Composable (Int) -> Unit) =
+    HorizontalPager(pager, Modifier.fillMaxWidth().height(height * LocalDensity.current.fontScale.coerceAtLeast(1f)), verticalAlignment = Alignment.Top) { page(it) }
+
+private class Way(val label: String, val icon: Int, val fill: Int, val time: String, val distance: String)
+
+private val Ways = listOf(
+    Way("Drive", R.drawable.sym_directions_car, R.drawable.sym_directions_car_fill, "24 min", "18 km"),
+    Way("Transit", R.drawable.sym_train, R.drawable.sym_train_fill, "31 min", "1 change"),
+    Way("Bike", R.drawable.sym_directions_bike, R.drawable.sym_directions_bike, "58 min", "16 km"),
+    Way("Walk", R.drawable.sym_directions_walk, R.drawable.sym_directions_walk, "3 h 10 min", "15 km"),
+)
 
 private val Tabs = element(
     name = "Tab",
@@ -561,15 +949,21 @@ private val Tabs = element(
         val at = beat % 3
         Column(Modifier.fillMaxSize()) {
             PrimaryTabRow(at, containerColor = Color.Transparent) {
-                repeat(3) { i ->
-                    Tab(at == i, {}, text = { Text(Spots[i].label, maxLines = 1) }, icon = { Sym(if (at == i) Spots[i].fill else Spots[i].icon) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                repeat(3) { i -> Tab(at == i, {}, text = { Text(ChatSpots[i].label, maxLines = 1) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            Box(Modifier.weight(1f)) {
-                AnimatedContent(
-                    at, label = "page",
-                    transitionSpec = { slideInHorizontally { if (targetState > initialState) it else -it } togetherWith slideOutHorizontally { if (targetState > initialState) -it else it } },
-                ) { PersonPhoto(it, Modifier.fillMaxSize().padding(12.dp, 8.dp, 12.dp, 4.dp).clip(MaterialTheme.shapes.large), zoom = 0.1f) }
+            AnimatedContent(
+                at, Modifier.weight(1f).clipToBounds(), label = "page",
+                transitionSpec = { slideInHorizontally { if (targetState > initialState) it else -it } togetherWith slideOutHorizontally { if (targetState > initialState) -it else it } },
+            ) { page ->
+                Column(Modifier.fillMaxSize().padding(top = 6.dp)) {
+                    repeat(2) { i ->
+                        when (page) {
+                            0 -> SmallRow(i, Messages[i])
+                            1 -> SmallRow(Rings[i].who, "${Rings[i].kind}, ${Rings[i].time}")
+                            else -> SmallRow(i + 7, "555 01${42 + i}")
+                        }
+                    }
+                }
             }
         }
     },
@@ -583,12 +977,12 @@ private val Tabs = element(
                     val selected = pager.targetPage == i
                     Tab(
                         selected, { scope.launch { pager.animateScrollToPage(i) } },
-                        text = { Text(Spots[i].label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, icon = { SpotIcon(Spots[i], selected, badge = true) },
+                        text = { Line(ChatSpots[i].label) }, icon = { SpotIcon(ChatSpots[i], selected, badge = true) },
                         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            Pages(pager, 0)
+            Pages(pager, 296.dp) { ChatsPage(it) }
         }
     }
     specimen("SecondaryTabRow", "Tab", bleed = true) {
@@ -596,65 +990,99 @@ private val Tabs = element(
         val scope = rememberCoroutineScope()
         Column {
             SecondaryTabRow(pager.targetPage) {
-                repeat(3) { i ->
+                listOf("All", "Missed", "Voicemail").forEachIndexed { i, label ->
                     Tab(
-                        pager.targetPage == i, { scope.launch { pager.animateScrollToPage(i) } },
-                        text = { Text(Sample.filters[i], maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        pager.targetPage == i, { scope.launch { pager.animateScrollToPage(i) } }, text = { Line(label) },
                         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            Pages(pager, 3)
+            Pages(pager, 296.dp) { page ->
+                when (page) {
+                    0 -> CallRows(Rings)
+                    1 -> CallRows(Rings.filter { it.kind == "Missed" })
+                    else -> Column {
+                        listOf(3 to "0:32", 8 to "1:05").forEach { (who, length) ->
+                            ListItem(
+                                leadingContent = { Face(who) }, supportingContent = { Text(length) },
+                                trailingContent = { MarkButton(R.drawable.sym_play_arrow_fill, R.drawable.sym_pause_fill, "Play") },
+                            ) { Line(first(who)) }
+                        }
+                    }
+                }
+            }
         }
     }
     specimen("LeadingIconTab", "SecondaryTabRow", bleed = true) {
         var at by remember { mutableIntStateOf(0) }
-        SecondaryTabRow(at) {
-            repeat(2) { i ->
-                LeadingIconTab(
-                    at == i, { at = i }, { Text(Spots[i + 2].label, maxLines = 1) }, { SpotIcon(Spots[i + 2], at == i, badge = true) },
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-    specimen("PrimaryScrollableTabRow", "HorizontalPager", bleed = true) {
-        val pager = rememberPagerState { Sample.interests.size }
-        val scope = rememberCoroutineScope()
+        val shown = listOf(0, 2)
         Column {
-            PrimaryScrollableTabRow(pager.targetPage, edgePadding = 12.dp) {
-                Sample.interests.forEachIndexed { i, label ->
-                    Tab(
-                        pager.targetPage == i, { scope.launch { pager.animateScrollToPage(i) } }, text = { Text(label, maxLines = 1) },
+            SecondaryTabRow(at) {
+                shown.forEachIndexed { i, spot ->
+                    LeadingIconTab(
+                        at == i, { at = i }, { Text(PhotoSpots[spot].label, maxLines = 1) }, { SpotIcon(PhotoSpots[spot], at == i) },
                         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            Pages(pager, 6)
+            PhotosPage(shown[at], Modifier.height(280.dp))
+        }
+    }
+    specimen("PrimaryScrollableTabRow", "HorizontalPager", bleed = true) {
+        val pager = rememberPagerState { News.size }
+        val scope = rememberCoroutineScope()
+        Column {
+            PrimaryScrollableTabRow(pager.targetPage, edgePadding = 12.dp) {
+                News.forEachIndexed { i, section ->
+                    Tab(
+                        pager.targetPage == i, { scope.launch { pager.animateScrollToPage(i) } }, text = { Text(section.name, maxLines = 1) },
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Pages(pager, 276.dp) { page ->
+                Column {
+                    News[page].stories.forEachIndexed { i, story ->
+                        ListItem(overlineContent = { Text("${page + i * 2 + 1} h ago") }) { Text(story, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    }
+                }
+            }
         }
     }
     specimen("SecondaryScrollableTabRow", bleed = true) {
         var at by remember { mutableIntStateOf(1) }
-        SecondaryScrollableTabRow(at, edgePadding = 12.dp) {
-            Sample.filters.forEachIndexed { i, label ->
-                Tab(at == i, { at = i }, enabled = i != 5, text = { Text(label, maxLines = 1) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            SecondaryScrollableTabRow(at, edgePadding = 12.dp) {
+                Kinds.forEachIndexed { i, kind ->
+                    Tab(
+                        at == i, { at = i }, enabled = kind.files.isNotEmpty(), text = { Text(kind.label, maxLines = 1) },
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Turn(at, Modifier.height(224.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))) { i ->
+                Column { Kinds[i].files.forEach { FileRow(Kinds[i].icon, it) } }
             }
         }
     }
     specimen("tabIndicatorOffset", "TabRowDefaults.PrimaryIndicator", "PrimaryTabRow") {
         var at by remember { mutableIntStateOf(0) }
         val c = MaterialTheme.colorScheme
-        PrimaryTabRow(
-            at, Modifier.widthIn(max = 440.dp).clip(CircleShape), containerColor = c.surfaceContainerHighest, divider = {},
-            indicator = {
-                Box(Modifier.tabIndicatorOffset(at).fillMaxHeight().padding(4.dp).zIndex(-1f).background(c.primary, CircleShape))
-            },
-        ) {
-            repeat(4) { i ->
-                Tab(at == i, { at = i }, Modifier.clip(CircleShape), selectedContentColor = c.onPrimary, unselectedContentColor = c.onSurfaceVariant) {
-                    Box(Modifier.height(56.dp), Alignment.Center) { Sym(if (at == i) Spots[i].fill else Spots[i].icon, description = Spots[i].label) }
+        Stack {
+            PrimaryTabRow(
+                at, Modifier.widthIn(max = 440.dp).clip(CircleShape), containerColor = c.surfaceContainerHighest, divider = {},
+                indicator = {
+                    Box(Modifier.tabIndicatorOffset(at).fillMaxHeight().padding(4.dp).zIndex(-1f).background(c.primary, CircleShape))
+                },
+            ) {
+                Ways.forEachIndexed { i, way ->
+                    Tab(at == i, { at = i }, Modifier.clip(CircleShape), selectedContentColor = c.onPrimary, unselectedContentColor = c.onSurfaceVariant) {
+                        Box(Modifier.height(56.dp), Alignment.Center) { Sym(if (at == i) way.fill else way.icon, description = way.label) }
+                    }
                 }
             }
+            Text(Ways[at].time, style = MaterialTheme.typography.headlineMediumEmphasized)
+            Text(Ways[at].distance, color = c.onSurfaceVariant)
         }
     }
 }
@@ -670,61 +1098,88 @@ private val NavBars = element(
     keywords = "bottom navigation tabs destinations badge",
     tile = {
         val at = beat % 4
-        Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
-            AnimatedContent(at, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "page") { PersonPhoto(it, Modifier.fillMaxSize(), zoom = 0.1f) }
+        Column(Modifier.fillMaxSize()) {
+            Turn(at, Modifier.weight(1f)) { page ->
+                Row(Modifier.fillMaxSize().padding(12.dp), Arrangement.spacedBy(if (page == 0) 3.dp else 8.dp), Alignment.CenterVertically) {
+                    when (page) {
+                        0 -> repeat(5) { PersonPhoto(it, Modifier.weight(1f).fillMaxHeight(), zoom = 0.3f) }
+                        1 -> repeat(5) { Box(Modifier.weight(1f), Alignment.Center) { Face(it, 48.dp) } }
+                        2 -> Albums.take(2).forEach {
+                            PersonPhoto(it.cover, Modifier.size(56.dp).clip(MaterialTheme.shapes.large), zoom = 0.3f)
+                            Line(it.name, Modifier.weight(1f))
+                        }
+                        else -> listOf(3, 10, 1).forEach { PersonPhoto(it, Modifier.weight(1f).fillMaxHeight().clip(MaterialTheme.shapes.large), zoom = 0.3f) }
+                    }
+                }
+            }
             ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                repeat(4) { i -> ShortNavigationBarItem(at == i, {}, { Sym(if (at == i) Spots[i].fill else Spots[i].icon) }, { Text(Spots[i].label, maxLines = 1) }) }
+                PhotoSpots.forEachIndexed { i, spot -> ShortNavigationBarItem(at == i, {}, { Sym(if (at == i) spot.fill else spot.icon) }, { Text(spot.label, maxLines = 1) }) }
             }
         }
     },
 ) {
     specimen("ShortNavigationBar", "ShortNavigationBarItem", "NavigationItemIconPosition.Top", bleed = true) {
-        MiniScreen(400.dp) {
+        MiniScreen(480.dp) {
             var at by remember { mutableIntStateOf(0) }
             Scaffold(bottomBar = {
                 ShortNavigationBar {
-                    repeat(4) { i -> ShortNavigationBarItem(at == i, { at = i }, { SpotIcon(Spots[i], at == i, badge = true) }, { Text(Spots[i].label, maxLines = 1) }) }
+                    PhotoSpots.forEachIndexed { i, spot -> ShortNavigationBarItem(at == i, { at = i }, { SpotIcon(spot, at == i) }, { Text(spot.label, maxLines = 1) }) }
                 }
-            }) { inner -> Page(at, Modifier.padding(inner)) }
+            }) { inner -> PhotosPage(at, Modifier.padding(inner)) }
         }
     }
     specimen("NavigationItemIconPosition.Start", "ShortNavigationBarArrangement.Centered", "ShortNavigationBar", bleed = true) {
-        var at by remember { mutableIntStateOf(1) }
-        ShortNavigationBar(arrangement = ShortNavigationBarArrangement.Centered) {
-            repeat(3) { i ->
-                ShortNavigationBarItem(
-                    at == i, { at = i }, { SpotIcon(Spots[i + 3], at == i, badge = true) }, { Text(Spots[i + 3].label, maxLines = 1) },
-                    iconPosition = NavigationItemIconPosition.Start,
-                )
-            }
+        MiniScreen(364.dp) {
+            var at by remember { mutableIntStateOf(0) }
+            Scaffold(bottomBar = {
+                ShortNavigationBar(arrangement = ShortNavigationBarArrangement.Centered) {
+                    ChatSpots.forEachIndexed { i, spot ->
+                        ShortNavigationBarItem(
+                            at == i, { at = i }, { SpotIcon(spot, at == i, badge = true) }, { Text(spot.label, maxLines = 1) },
+                            iconPosition = NavigationItemIconPosition.Start,
+                        )
+                    }
+                }
+            }) { inner -> Turn(at, Modifier.padding(inner)) { ChatsPage(it) } }
         }
     }
     specimen("ShortNavigationBarItemDefaults.colors", "ShortNavigationBar", bleed = true) {
-        var at by remember { mutableIntStateOf(2) }
+        var at by remember { mutableIntStateOf(1) }
         val c = MaterialTheme.colorScheme
-        ShortNavigationBar(containerColor = c.tertiaryContainer, contentColor = c.onTertiaryContainer) {
-            repeat(5) { i ->
-                ShortNavigationBarItem(
-                    at == i, { at = i }, { SpotIcon(Spots[i], at == i) }, null, Modifier.semantics { contentDescription = Spots[i].label },
-                    colors = ShortNavigationBarItemDefaults.colors(
-                        selectedIconColor = c.onTertiary, selectedIndicatorColor = c.tertiary, unselectedIconColor = c.onTertiaryContainer,
-                    ),
-                )
+        Column {
+            Turn(at, Modifier.height(160.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(listOf("07:00", "16:24", "05:00", "00:00.0", "22:30")[it], color = c.tertiary, style = MaterialTheme.typography.displayLarge, maxLines = 1)
+                }
+            }
+            ShortNavigationBar(containerColor = c.tertiaryContainer, contentColor = c.onTertiaryContainer) {
+                ClockSpots.forEachIndexed { i, spot ->
+                    ShortNavigationBarItem(
+                        at == i, { at = i }, { SpotIcon(spot, at == i) }, null, Modifier.semantics { contentDescription = spot.label },
+                        colors = ShortNavigationBarItemDefaults.colors(
+                            selectedIconColor = c.onTertiary, selectedIndicatorColor = c.tertiary, unselectedIconColor = c.onTertiaryContainer,
+                        ),
+                    )
+                }
             }
         }
     }
     specimen("NavigationBar", "NavigationBarItem", "alwaysShowLabel", bleed = true) {
-        var at by remember { mutableIntStateOf(0) }
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            listOf(true, false).forEach { always ->
-                NavigationBar {
-                    repeat(4) { i ->
-                        NavigationBarItem(
-                            at == i, { at = i }, { SpotIcon(Spots[i], at == i, badge = always) },
-                            label = { Text(Spots[i].label, maxLines = 1) }, alwaysShowLabel = always,
-                        )
+        var at by remember { mutableIntStateOf(1) }
+        var some by remember { mutableIntStateOf(0) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Choices(listOf("All labels", "Selected label"), some) { some = it }
+            MiniScreen(392.dp) {
+                Scaffold(bottomBar = {
+                    NavigationBar {
+                        MailSpots.take(4).forEachIndexed { i, spot ->
+                            NavigationBarItem(
+                                at == i, { at = i }, { SpotIcon(spot, at == i, badge = i == 0) },
+                                label = { Text(spot.label, maxLines = 1) }, alwaysShowLabel = some == 0,
+                            )
+                        }
                     }
-                }
+                }) { inner -> MailPage(at, Modifier.padding(inner)) }
             }
         }
     }
@@ -733,17 +1188,20 @@ private val NavBars = element(
 // Navigation rail
 
 @Composable
-private fun RailHeader(expanded: Boolean, onToggle: () -> Unit, onAdd: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun RailHeader(expanded: Boolean, onToggle: () -> Unit, onUpload: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     IconButton(onToggle, IconButtonDefaults.shapes(), Modifier.padding(start = 24.dp)) {
         Sym(if (expanded) R.drawable.sym_menu_open else R.drawable.sym_menu, description = if (expanded) "Collapse" else "Expand")
     }
     ExtendedFloatingActionButton(
-        text = { Text("Shuffle", maxLines = 1) }, icon = { Sym(R.drawable.sym_shuffle, description = "Shuffle") },
-        onClick = onAdd, modifier = Modifier.padding(start = 20.dp), expanded = expanded,
+        text = { Text("Upload", maxLines = 1) }, icon = { Sym(R.drawable.sym_upload, description = "Upload") },
+        onClick = onUpload, modifier = Modifier.padding(start = 20.dp), expanded = expanded,
     )
 }
 
 private val RailPadding = PaddingValues(top = 16.dp, bottom = 12.dp)
+
+@Composable
+private fun MenuButton(onMenu: () -> Unit) = Act(R.drawable.sym_menu, "Menu", onClick = onMenu)
 
 private val Rails = element(
     name = "Navigation rail",
@@ -754,16 +1212,16 @@ private val Rails = element(
         LaunchedEffect(on) { if (on) state.expand() else state.collapse() }
         Small(272.dp, 220.dp, 0.6f) {
             Row {
+                val at = beat / 2 % 3
                 WideNavigationRail(
                     state = state, contentPadding = PaddingValues(vertical = 8.dp),
                     colors = WideNavigationRailDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
                 ) {
-                    repeat(3) { i ->
-                        val selected = beat / 2 % 3 == i
-                        WideNavigationRailItem(selected, {}, { Sym(if (selected) Spots[i].fill else Spots[i].icon) }, { Text(Spots[i].label, maxLines = 1) }, on)
+                    PhotoSpots.filterIndexed { i, _ -> i != 1 }.forEachIndexed { i, spot ->
+                        WideNavigationRailItem(at == i, {}, { Sym(if (at == i) spot.fill else spot.icon) }, { Text(spot.label, maxLines = 1) }, on)
                     }
                 }
-                PersonPhoto(6, Modifier.weight(1f).fillMaxHeight(), zoom = 0.1f)
+                PhotosPage(if (at == 0) 0 else at + 1, Modifier.weight(1f))
             }
         }
     },
@@ -771,77 +1229,69 @@ private val Rails = element(
     specimen("WideNavigationRail", "WideNavigationRailItem", "rememberWideNavigationRailState", bleed = true) {
         MiniScreen(520.dp) {
             var at by remember { mutableIntStateOf(0) }
-            var shift by remember { mutableIntStateOf(0) }
+            var added by remember { mutableIntStateOf(0) }
             val state = rememberWideNavigationRailState()
             val scope = rememberCoroutineScope()
             val open = state.targetValue == WideNavigationRailValue.Expanded
             Row {
                 WideNavigationRail(
                     state = state, contentPadding = RailPadding,
-                    header = { RailHeader(open, { scope.launch { state.toggle() } }) { shift++ } },
+                    header = { RailHeader(open, { scope.launch { state.toggle() } }) { added++; at = 0 } },
                 ) {
-                    repeat(4) { i ->
-                        WideNavigationRailItem(at == i, { at = i }, { SpotIcon(Spots[i], at == i, badge = true) }, { Text(Spots[i].label, maxLines = 1) }, open)
+                    PhotoSpots.forEachIndexed { i, spot ->
+                        WideNavigationRailItem(at == i, { at = i }, { SpotIcon(spot, at == i) }, { Text(spot.label, maxLines = 1) }, open)
                     }
                 }
-                Page(at + shift, Modifier.weight(1f))
+                PhotosPage(at, Modifier.weight(1f), added)
             }
         }
     }
-    specimen("ModalWideNavigationRail", "ModalWideNavigationRailProperties", bleed = true) {
-        MiniScreen(520.dp) {
-            var at by remember { mutableIntStateOf(1) }
-            var shift by remember { mutableIntStateOf(3) }
-            val state = rememberWideNavigationRailState()
-            val scope = rememberCoroutineScope()
-            val open = state.targetValue == WideNavigationRailValue.Expanded
-            Row {
-                ModalWideNavigationRail(
-                    state = state, contentPadding = RailPadding,
-                    header = { RailHeader(open, { scope.launch { state.toggle() } }) { shift++ } },
-                ) {
-                    repeat(4) { i ->
-                        WideNavigationRailItem(at == i, { at = i }, { SpotIcon(Spots[i], at == i) }, { Text(Spots[i].label, maxLines = 1) }, open)
-                    }
+    screen("ModalWideNavigationRail", "ModalWideNavigationRailProperties") {
+        var at by remember { mutableIntStateOf(2) }
+        var added by remember { mutableIntStateOf(0) }
+        val state = rememberWideNavigationRailState()
+        val scope = rememberCoroutineScope()
+        val open = state.targetValue == WideNavigationRailValue.Expanded
+        Row(Modifier.fillMaxSize()) {
+            ModalWideNavigationRail(
+                state = state, contentPadding = RailPadding,
+                header = { RailHeader(open, { scope.launch { state.toggle() } }) { added++; at = 0; scope.launch { state.collapse() } } },
+            ) {
+                PhotoSpots.forEachIndexed { i, spot ->
+                    WideNavigationRailItem(at == i, { at = i; scope.launch { state.collapse() } }, { SpotIcon(spot, at == i) }, { Text(spot.label, maxLines = 1) }, open)
                 }
-                Page(at + shift, Modifier.weight(1f))
             }
+            PhotosPage(at, Modifier.weight(1f), added, scroll = true)
         }
     }
-    specimen("hideOnCollapse", "ModalWideNavigationRail", bleed = true) {
-        MiniScreen(360.dp) {
-            var at by remember { mutableIntStateOf(0) }
-            val state = rememberWideNavigationRailState()
-            val scope = rememberCoroutineScope()
-            ModalWideNavigationRail(state = state, hideOnCollapse = true) {
-                Spots.forEachIndexed { i, spot ->
-                    WideNavigationRailItem(
-                        at == i, { at = i; scope.launch { state.collapse() } }, { SpotIcon(spot, at == i) }, { Text(spot.label, maxLines = 1) }, true,
-                    )
-                }
-            }
-            Scaffold(topBar = {
-                TopAppBar(
-                    { BigTitle(Spots[at].label) },
-                    navigationIcon = { IconButton({ scope.launch { state.expand() } }, shapes = IconButtonDefaults.shapes()) { Sym(R.drawable.sym_menu, description = "Menu") } },
+    screen("hideOnCollapse", "ModalWideNavigationRail", ownBar = true) {
+        var at by remember { mutableIntStateOf(0) }
+        val state = rememberWideNavigationRailState()
+        val scope = rememberCoroutineScope()
+        ModalWideNavigationRail(state = state, hideOnCollapse = true) {
+            MailSpots.forEachIndexed { i, spot ->
+                WideNavigationRailItem(
+                    at == i, { at = i; scope.launch { state.collapse() } }, { SpotIcon(spot, at == i) }, { Text(spot.label, maxLines = 1) }, true,
                 )
-            }) { inner -> Page(at + 8, Modifier.padding(inner)) }
+            }
         }
+        Scaffold(topBar = {
+            TopAppBar({ Line(MailSpots[at].label) }, navigationIcon = { Row { BackButton(); MenuButton { scope.launch { state.expand() } } } })
+        }) { inner -> MailPage(at, Modifier.padding(inner), scroll = true) }
     }
     specimen("NavigationRail", "NavigationRailItem", bleed = true) {
         MiniScreen(440.dp) {
-            var at by remember { mutableIntStateOf(0) }
-            var shift by remember { mutableIntStateOf(5) }
+            var at by remember { mutableIntStateOf(1) }
             Row {
                 NavigationRail(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    header = { FloatingActionButton({ shift++ }, Modifier.padding(vertical = 8.dp)) { Sym(R.drawable.sym_shuffle, description = "Shuffle") } },
+                    header = { FloatingActionButton({ at = 3 }, Modifier.padding(vertical = 8.dp)) { Sym(R.drawable.sym_edit, description = "Compose") } },
                 ) {
-                    repeat(4) { i ->
-                        NavigationRailItem(at == i, { at = i }, { SpotIcon(Spots[i], at == i, badge = true) }, label = { Text(Spots[i].label, maxLines = 1) })
+                    MailSpots.take(4).forEachIndexed { i, spot ->
+                        NavigationRailItem(at == i, { at = i }, { SpotIcon(spot, at == i, badge = i == 0) }, label = { Text(spot.label, maxLines = 1) })
                     }
                 }
-                Page(at + shift, Modifier.weight(1f))
+                MailPage(at, Modifier.weight(1f))
             }
         }
     }
@@ -850,18 +1300,18 @@ private val Rails = element(
 // Navigation drawer
 
 @Composable
-private fun ColumnScope.DrawerItems(at: Int, count: Int = Spots.size, photo: Int? = null, onPick: (Int) -> Unit) {
+private fun ColumnScope.DrawerItems(at: Int, count: Int = MailSpots.size, photo: Int? = null, onPick: (Int) -> Unit) {
     if (photo != null) {
         Row(Modifier.padding(28.dp, 20.dp, 16.dp, 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Face(photo, 48.dp)
-            Text(person(photo).name, style = MaterialTheme.typography.titleMediumEmphasized)
+            Text(first(photo), style = MaterialTheme.typography.titleMediumEmphasized)
         }
     } else {
         Spacer(Modifier.height(12.dp))
     }
-    Spots.take(count).forEachIndexed { i, spot ->
+    MailSpots.take(count).forEachIndexed { i, spot ->
         NavigationDrawerItem(
-            { Text(spot.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }, at == i, { onPick(i) },
+            { Line(spot.label) }, at == i, { onPick(i) },
             Modifier.padding(NavigationDrawerItemDefaults.ItemPadding), { SpotIcon(spot, at == i) },
             badge = if (spot.news > 0) ({ Text("${spot.news}") }) else null,
         )
@@ -869,12 +1319,8 @@ private fun ColumnScope.DrawerItems(at: Int, count: Int = Spots.size, photo: Int
 }
 
 @Composable
-private fun MenuScreen(at: Int, shift: Int, onMenu: () -> Unit) = Scaffold(topBar = {
-    TopAppBar(
-        { BigTitle(Spots[at].label) },
-        navigationIcon = { IconButton(onMenu, shapes = IconButtonDefaults.shapes()) { Sym(R.drawable.sym_menu, description = "Menu") } },
-    )
-}) { inner -> Page(at + shift, Modifier.padding(inner)) }
+private fun MailScreen(at: Int, onMenu: () -> Unit) =
+    Scaffold(topBar = { TopAppBar({ Line(MailSpots[at].label) }, navigationIcon = { MenuButton(onMenu) }) }) { inner -> MailPage(at, Modifier.padding(inner)) }
 
 private val Drawers = element(
     name = "Navigation drawer",
@@ -883,11 +1329,12 @@ private val Drawers = element(
     tile = {
         val open by animateFloatAsState(if (on) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "open")
         Small(272.dp, 212.dp, 0.62f) {
-            PersonPhoto(9, Modifier.fillMaxSize(), zoom = 0.1f)
+            val at = beat / 2 % 3
+            MailPage(at)
             Scrim(null, onClick = null, alpha = { open })
             ModalDrawerSheet(
                 Modifier.width(208.dp).graphicsLayer { translationX = (open - 1f).coerceAtMost(0f) * size.width },
-            ) { DrawerItems(beat / 2 % 3, 3) {} }
+            ) { DrawerItems(at, 3) {} }
         }
     },
 ) {
@@ -898,51 +1345,48 @@ private val Drawers = element(
             val scope = rememberCoroutineScope()
             ModalNavigationDrawer(
                 drawerContent = {
-                    ModalDrawerSheet(state, Modifier.width(280.dp)) {
-                        Column(Modifier.verticalScroll(rememberScrollState())) { DrawerItems(at, photo = 0) { at = it; scope.launch { state.close() } } }
-                    }
+                    ModalDrawerSheet(state, Modifier.width(280.dp)) { DrawerItems(at, photo = 0) { at = it; scope.launch { state.close() } } }
                 },
                 drawerState = state,
-            ) { MenuScreen(at, 0) { scope.launch { state.open() } } }
+            ) { MailScreen(at) { scope.launch { state.open() } } }
         }
     }
     specimen("DismissibleNavigationDrawer", "DismissibleDrawerSheet", bleed = true) {
         MiniScreen(480.dp) {
-            var at by remember { mutableIntStateOf(1) }
+            var at by remember { mutableIntStateOf(2) }
             val state = rememberDrawerState(DrawerValue.Closed)
             val scope = rememberCoroutineScope()
             DismissibleNavigationDrawer(
                 drawerContent = {
                     DismissibleDrawerSheet(state, Modifier.width(240.dp), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Column(Modifier.verticalScroll(rememberScrollState())) { DrawerItems(at) { at = it } }
+                        DrawerItems(at) { at = it }
                     }
                 },
                 drawerState = state,
-            ) { MenuScreen(at, 4) { scope.launch { if (state.isOpen) state.close() else state.open() } } }
+            ) { MailScreen(at) { scope.launch { if (state.isOpen) state.close() else state.open() } } }
         }
     }
     specimen("PermanentNavigationDrawer", "PermanentDrawerSheet", bleed = true) {
         MiniScreen(440.dp) {
-            var at by remember { mutableIntStateOf(2) }
+            var at by remember { mutableIntStateOf(0) }
             PermanentNavigationDrawer({
-                PermanentDrawerSheet(Modifier.width(192.dp), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    Column(Modifier.verticalScroll(rememberScrollState())) { DrawerItems(at) { at = it } }
-                }
-            }) { Page(at + 8) }
+                PermanentDrawerSheet(Modifier.width(184.dp), drawerContainerColor = MaterialTheme.colorScheme.surfaceContainer) { DrawerItems(at) { at = it } }
+            }) { MailPage(at) }
         }
     }
     specimen("NavigationDrawerItemDefaults.colors", "NavigationDrawerItem") {
         var at by remember { mutableIntStateOf(0) }
         val c = MaterialTheme.colorScheme
         Column(Modifier.widthIn(max = 320.dp), Arrangement.spacedBy(4.dp)) {
-            Spots.take(3).forEachIndexed { i, spot ->
+            MailSpots.take(4).forEachIndexed { i, spot ->
                 val corner by animateDpAsState(if (at == i) 28.dp else 12.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "corner")
                 NavigationDrawerItem(
                     { Text(spot.label) }, at == i, { at = i }, icon = { SpotIcon(spot, at == i) },
                     badge = if (spot.news > 0) ({ Text("${spot.news}") }) else null,
                     shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
                     colors = NavigationDrawerItemDefaults.colors(
-                        selectedContainerColor = c.primary, selectedIconColor = c.onPrimary, selectedTextColor = c.onPrimary, unselectedContainerColor = c.surfaceContainerHigh,
+                        selectedContainerColor = c.primary, selectedIconColor = c.onPrimary, selectedTextColor = c.onPrimary, selectedBadgeColor = c.onPrimary,
+                        unselectedContainerColor = c.surfaceContainerHigh,
                     ),
                 )
             }
@@ -959,7 +1403,7 @@ private val TwoPanes = PaneScaffoldDirective(
     defaultPanePreferredWidth = 140.dp, excludedBounds = emptyList(),
 )
 
-private val Stacked = TwoPanes.copy(maxHorizontalPartitions = 1, maxVerticalPartitions = 2, verticalPartitionSpacerSize = 0.dp, defaultPanePreferredHeight = 180.dp)
+private val Stacked = TwoPanes.copy(maxHorizontalPartitions = 1, maxVerticalPartitions = 2, verticalPartitionSpacerSize = 0.dp, defaultPanePreferredHeight = 260.dp)
 
 private val Shown = PaneAdaptedValue.Expanded
 private val Gone = PaneAdaptedValue.Hidden
@@ -973,54 +1417,110 @@ private fun ThreePaneScaffoldScope.Handle(state: PaneExpansionState) {
 private val Stops = listOf(0.3f, 0.42f, 0.55f, 0.7f).map { PaneExpansionAnchor.Proportion(it) }
 
 @Composable
-private fun ContactList(at: Int, onPick: (Int) -> Unit) = LazyColumn(
-    Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, top = 12.dp, bottom = 12.dp),
-    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-) {
-    items(Sample.people.size) { i ->
-        SegmentedListItem(
-            selected = at == i, onClick = { onPick(i) }, shapes = ListItemDefaults.segmentedShapes(i, Sample.people.size),
-            leadingContent = { Face(i) }, contentPadding = PaddingValues(8.dp),
-            colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        ) { Text(first(i), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-    }
-}
-
-@Composable
-private fun Contact(index: Int) {
-    val motion = MaterialTheme.motionScheme
-    AnimatedContent(
-        index, Modifier.fillMaxSize(), label = "contact",
-        transitionSpec = {
-            fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), 0.92f) togetherWith fadeOut(motion.fastEffectsSpec())
-        },
-    ) { i ->
-        Column(Modifier.fillMaxSize().padding(end = 8.dp, top = 12.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            PersonPhoto(i, Modifier.fillMaxWidth().weight(1f).clip(MaterialTheme.shapes.extraLarge), zoom = 0.2f)
-            Text(person(i).name, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLargeEmphasized, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(person(i).note, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(Modifier.padding(top = 8.dp)) { Marks.take(2).forEach { (icon, fill, label) -> MarkButton(icon, fill, label) } }
+private fun MailList(at: Int, onPick: (Int) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val roomy = maxWidth >= 220.dp
+    LazyColumn(
+        Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, top = 12.dp, end = 4.dp, bottom = 12.dp + LocalNavBar.current),
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    ) {
+        items(Inbox.size) { i ->
+            SegmentedListItem(
+                selected = at == i, onClick = { onPick(i) }, shapes = ListItemDefaults.segmentedShapes(i, Inbox.size),
+                leadingContent = if (roomy) ({ Face(Inbox[i].who) }) else null, supportingContent = { Line(Inbox[i].subject) },
+                contentPadding = PaddingValues(12.dp, 8.dp),
+                colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            ) { Line(first(Inbox[i].who)) }
         }
     }
 }
 
 @Composable
-private fun PhotoGrid(shift: Int, onPick: (Int) -> Unit) = LazyVerticalGrid(
-    GridCells.Adaptive(72.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(4.dp, 12.dp, 8.dp, 12.dp),
-    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+private fun Message(at: Int) = Turn(at) { i ->
+    val mail = Inbox[i]
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 16.dp, 16.dp, 16.dp + LocalNavBar.current), Arrangement.spacedBy(16.dp)) {
+        Text(mail.subject, style = MaterialTheme.typography.headlineSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Face(mail.who)
+            Column {
+                Line(first(mail.who), weight = FontWeight.Medium)
+                Text(mail.time, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            }
+        }
+        Text(mail.text)
+        Flow(gap = 8.dp, align = Alignment.Start) {
+            FilledTonalButton({}, shapes = ButtonDefaults.shapes()) { Text("Reply", maxLines = 1) }
+            OutlinedButton({}, shapes = ButtonDefaults.shapes()) { Text("Forward", maxLines = 1) }
+        }
+    }
+}
+
+/** Who sent the open message, and what else they sent. */
+@Composable
+private fun Sender(at: Int) = Turn(at) { i ->
+    val who = Inbox[i].who
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 16.dp, bottom = 16.dp + LocalNavBar.current), horizontalAlignment = Alignment.CenterHorizontally) {
+        Face(who, 88.dp)
+        Text(first(who), Modifier.padding(16.dp, 12.dp), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ContactRows.filterIndexed { row, _ -> row in setOf(0, 2, 4) }.forEach { (icon, value, type) ->
+            ListItem(leadingContent = { Sym(icon) }, supportingContent = { Text(type) }) { Text(value) }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        listOf(i, i + 3, i + 5).map { Inbox[it.mod(Inbox.size)] }.forEach { ListItem(supportingContent = { Text(it.time) }) { Text(it.subject) } }
+    }
+}
+
+private val Notes = listOf(
+    "Budget" to "The budget for next year is approved. Travel costs stay the same.",
+    "Office" to "The move to the third floor starts on January 11. Desks are assigned the week before.",
+    "Hiring" to "Two positions are open. Interviews start on January 18.",
+    "Next meeting" to "January 8 at 10:00, same room.",
+)
+
+private val Comments = listOf(
+    2 to "Is the date for the move final?", 5 to "Yes, it was confirmed today.", 7 to "Can we add parking to the next meeting?",
+    1 to "Added.", 3 to "I can join the interviews.", 9 to "I will book the room.",
+)
+
+/** A full screen with its choices at the bottom, clear of the phone's own bar. */
+@Composable
+private fun OverChoices(labels: List<String>, picked: Int, onPick: (Int) -> Unit, content: @Composable BoxScope.() -> Unit) = Column(
+    Modifier.fillMaxSize().padding(bottom = LocalNavBar.current), horizontalAlignment = Alignment.CenterHorizontally,
 ) {
-    items(12) { i ->
-        PersonPhoto(
-            i + shift, Modifier.aspectRatio(1f).clip(MaterialTheme.shapes.large).clickable { onPick(i + shift) },
-            zoom = 0.5f, contentDescription = person(i + shift).name,
-        )
+    CompositionLocalProvider(LocalNavBar provides 0.dp) { Box(Modifier.weight(1f).fillMaxWidth(), propagateMinConstraints = true, content = content) }
+    Choices(labels, picked, onPick = onPick)
+}
+
+@Composable
+private fun NotesPage() = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(8.dp)) {
+    Text("Meeting notes", style = MaterialTheme.typography.headlineSmall)
+    Notes.forEach { (title, text) ->
+        Text(title, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+        Text(text)
+    }
+}
+
+@Composable
+private fun CommentList() = LazyColumn(
+    Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    items(Comments) { (who, text) ->
+        Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.padding(12.dp), Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Face(who, 24.dp)
+                    Text(first(who), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(text, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 
 private val SuiteTypes = listOf(
     "Compact" to NavigationSuiteType.ShortNavigationBarCompact, "Medium" to NavigationSuiteType.ShortNavigationBarMedium,
+    "Bar" to NavigationSuiteType.NavigationBar, "None" to NavigationSuiteType.None,
     "Collapsed" to NavigationSuiteType.WideNavigationRailCollapsed, "Expanded" to NavigationSuiteType.WideNavigationRailExpanded,
-    "Bar" to NavigationSuiteType.NavigationBar, "Rail" to NavigationSuiteType.NavigationRail, "None" to NavigationSuiteType.None,
+    "Rail" to NavigationSuiteType.NavigationRail,
 )
 
 private val Panes = element(
@@ -1042,14 +1542,18 @@ private val Panes = element(
                             SegmentedListItem(
                                 selected = beat / 2 % 3 == i, onClick = {}, shapes = ListItemDefaults.segmentedShapes(i, 3),
                                 leadingContent = { Face(i, 28.dp) }, contentPadding = PaddingValues(8.dp, 4.dp),
-                            ) { Text(first(i), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            ) { Line(first(i)) }
                         }
                     }
                 }
             },
             detailPane = {
                 AnimatedPane {
-                    PersonPhoto(beat / 2 % 3, Modifier.fillMaxSize().padding(top = 12.dp, end = 12.dp, bottom = 4.dp).clip(MaterialTheme.shapes.extraLarge), zoom = 0.2f)
+                    val mail = Inbox[beat / 2 % 3]
+                    Column(Modifier.fillMaxSize().padding(top = 14.dp, end = 16.dp), Arrangement.spacedBy(6.dp)) {
+                        Text(mail.subject, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(mail.text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             },
             paneExpansionDragHandle = { Handle(it) },
@@ -1057,20 +1561,18 @@ private val Panes = element(
         )
     },
 ) {
-    specimen("ListDetailPaneScaffold", "VerticalDragHandle", "rememberPaneExpansionState", bleed = true) {
-        MiniScreen(480.dp) {
-            var at by remember { mutableIntStateOf(0) }
-            ListDetailPaneScaffold(
-                directive = TwoPanes,
-                value = ThreePaneScaffoldValue(Shown, Shown, Gone),
-                listPane = { AnimatedPane { ContactList(at) { at = it } } },
-                detailPane = { AnimatedPane { Contact(at) } },
-                paneExpansionDragHandle = { Handle(it) },
-                paneExpansionState = rememberPaneExpansionState(anchors = Stops, initialAnchoredIndex = 1),
-            )
-        }
+    screen("ListDetailPaneScaffold", "VerticalDragHandle", "rememberPaneExpansionState") {
+        var at by remember { mutableIntStateOf(0) }
+        ListDetailPaneScaffold(
+            directive = TwoPanes,
+            value = ThreePaneScaffoldValue(Shown, Shown, Gone),
+            listPane = { AnimatedPane { MailList(at) { at = it } } },
+            detailPane = { AnimatedPane { Message(at) } },
+            paneExpansionDragHandle = { Handle(it) },
+            paneExpansionState = rememberPaneExpansionState(anchors = Stops, initialAnchoredIndex = 1),
+        )
     }
-    specimen("ThreePaneScaffoldValue", "AnimatedPane", "PaneAdaptedValue", bleed = true) {
+    screen("ThreePaneScaffoldValue", "AnimatedPane", "PaneAdaptedValue") {
         var at by remember { mutableIntStateOf(4) }
         var view by remember { mutableIntStateOf(1) }
         var entered by remember { mutableStateOf(false) }
@@ -1080,77 +1582,71 @@ private val Panes = element(
             2 -> ThreePaneScaffoldValue(Shown, Gone, Gone)
             else -> ThreePaneScaffoldValue(Shown, Gone, Shown)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            MiniScreen(420.dp) {
-                // Only a contact opened from the list alone has a list to go back to.
-                BackHandler(entered) { entered = false; view = 0 }
+        // Only a message opened from the list alone has a list to go back to.
+        BackHandler(entered) { entered = false; view = 0 }
+        OverChoices(listOf("List", "Both", "Detail", "Extra"), view, { view = it; entered = false }) {
+            BoxWithConstraints {
                 ListDetailPaneScaffold(
-                    directive = TwoPanes,
+                    directive = TwoPanes.copy(defaultPanePreferredWidth = maxWidth * 0.42f),
                     value = value,
-                    listPane = { AnimatedPane { ContactList(at) { at = it; if (view == 0) { view = 2; entered = true } } } },
-                    detailPane = { AnimatedPane { Contact(at) } },
-                    extraPane = { AnimatedPane { PhotoGrid(at + 1) { at = it.mod(Sample.people.size) } } },
+                    listPane = { AnimatedPane { MailList(at) { at = it; if (view == 0) { view = 2; entered = true } } } },
+                    detailPane = { AnimatedPane { Message(at) } },
+                    extraPane = { AnimatedPane { Sender(at) } },
                 )
             }
-            Choices(listOf("List", "Both", "Detail", "Extra"), view) { view = it; entered = false }
         }
     }
-    specimen("SupportingPaneScaffold", "PaneAdaptedValue.Reflowed", "VerticalDragHandle", bleed = true) {
-        var at by remember { mutableIntStateOf(8) }
+    screen("SupportingPaneScaffold", "PaneAdaptedValue.Reflowed", "VerticalDragHandle") {
         var below by remember { mutableIntStateOf(0) }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            MiniScreen(460.dp) {
-                SupportingPaneScaffold(
-                    directive = if (below == 1) Stacked else TwoPanes,
-                    value = ThreePaneScaffoldValue(Shown, if (below == 1) PaneAdaptedValue.Reflowed(SupportingPaneScaffoldRole.Main) else Shown, Gone),
-                    mainPane = { AnimatedPane { Page(at) } },
-                    supportingPane = { AnimatedPane { PhotoGrid(9) { at = it } } },
-                    paneExpansionDragHandle = { Handle(it) },
-                    paneExpansionState = rememberPaneExpansionState(anchors = Stops, initialAnchoredIndex = 2),
-                )
-            }
-            Choices(listOf("Beside", "Below"), below) { below = it }
+        OverChoices(listOf("Beside", "Below"), below, { below = it }) {
+            SupportingPaneScaffold(
+                directive = if (below == 1) Stacked else TwoPanes,
+                value = ThreePaneScaffoldValue(Shown, if (below == 1) PaneAdaptedValue.Reflowed(SupportingPaneScaffoldRole.Main) else Shown, Gone),
+                mainPane = { AnimatedPane { NotesPage() } },
+                supportingPane = { AnimatedPane { CommentList() } },
+                paneExpansionDragHandle = { Handle(it) },
+                paneExpansionState = rememberPaneExpansionState(anchors = Stops, initialAnchoredIndex = 2),
+            )
         }
     }
     specimen("NavigationSuiteScaffold", "NavigationSuiteType", "NavigationSuiteItem", bleed = true) {
         var type by remember { mutableIntStateOf(0) }
         var at by remember { mutableIntStateOf(0) }
-        var shift by remember { mutableIntStateOf(10) }
+        var added by remember { mutableIntStateOf(0) }
         val kind = SuiteTypes[type].second
+        val wide = kind == NavigationSuiteType.WideNavigationRailCollapsed || kind == NavigationSuiteType.WideNavigationRailExpanded
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             MiniScreen(480.dp) {
                 NavigationSuiteScaffold(
                     navigationItems = {
-                        repeat(3) { i ->
-                            NavigationSuiteItem(
-                                at == i, { at = i }, { SpotIcon(Spots[i], at == i) }, { Text(Spots[i].label, maxLines = 1) }, navigationSuiteType = kind,
-                            )
+                        PhotoSpots.forEachIndexed { i, spot ->
+                            NavigationSuiteItem(at == i, { at = i }, { SpotIcon(spot, at == i) }, { Text(spot.label, maxLines = 1) }, navigationSuiteType = kind)
                         }
                     },
                     navigationSuiteType = kind,
                     primaryActionContent = {
-                        FloatingActionButton({ shift++ }, if (type in 2..3) Modifier.padding(start = 20.dp) else Modifier) { Sym(R.drawable.sym_shuffle, description = "Shuffle") }
+                        FloatingActionButton({ added++; at = 0 }, if (wide) Modifier.padding(start = 20.dp) else Modifier) { Sym(R.drawable.sym_upload, description = "Upload") }
                     },
-                ) { Page(at + shift) }
+                ) { PhotosPage(at, added = added) }
             }
-            Choices(SuiteTypes.map { it.first }, type) { type = it }
+            Choices(SuiteTypes.map { it.first }, type, perRow = 4) { type = it }
         }
     }
     specimen("NavigationSuiteScaffoldState", "NavigationSuiteScaffold", bleed = true) {
-        MiniScreen(400.dp) {
-            var at by remember { mutableIntStateOf(0) }
+        MiniScreen(440.dp) {
+            var at by remember { mutableIntStateOf(3) }
             val state = rememberNavigationSuiteScaffoldState()
             val scope = rememberCoroutineScope()
             NavigationSuiteScaffold(
                 navigationSuiteItems = {
-                    Spots.take(4).forEachIndexed { i, spot -> item(at == i, { at = i }, { SpotIcon(spot, at == i) }, label = { Text(spot.label, maxLines = 1) }) }
+                    PhotoSpots.forEachIndexed { i, spot -> item(at == i, { at = i }, { SpotIcon(spot, at == i) }, label = { Text(spot.label, maxLines = 1) }) }
                 },
                 layoutType = NavigationSuiteType.ShortNavigationBarCompact,
                 state = state,
             ) {
                 val shown = state.targetValue == NavigationSuiteScaffoldValue.Visible
                 Box(contentAlignment = Alignment.BottomEnd) {
-                    Page(at + 2)
+                    PhotosPage(at)
                     FilledTonalIconButton({ scope.launch { state.toggle() } }, IconButtonDefaults.shapes(), Modifier.padding(24.dp).size(56.dp)) {
                         Sym(if (shown) R.drawable.sym_keyboard_arrow_down else R.drawable.sym_keyboard_arrow_up, description = if (shown) "Hide" else "Show")
                     }

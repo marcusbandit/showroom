@@ -320,7 +320,7 @@ private fun Cabin(place: Int, seats: MutableList<Int>) {
 }
 
 private val Bag = listOf(
-    "Jacket" to R.drawable.sym_apparel, "Kettle" to R.drawable.sym_kettle, "Camera" to R.drawable.sym_photo_camera,
+    "Jacket" to R.drawable.sym_apparel, "Passport" to R.drawable.sym_id_card, "Camera" to R.drawable.sym_photo_camera,
     "Boots" to R.drawable.sym_hiking, "Umbrella" to R.drawable.sym_umbrella, "Headphones" to R.drawable.sym_headphones, "Books" to R.drawable.sym_menu_book,
 )
 

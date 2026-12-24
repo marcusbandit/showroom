@@ -12,217 +12,217 @@ data class Event(val title: String, val time: String, val place: String)
 
 object Sample {
     val people: List<Person> = listOf(
-        Person("Noor Haddad", "Lives in Amman"),
-        Person("Ren Morita", "Climbing gym"),
-        Person("Kiran Mehta", "College roommate"),
-        Person("Robin Lind", "Lives in Malmo"),
-        Person("Deniz Kaya", "Running group"),
-        Person("Sasha Novak", "Book club"),
-        Person("Tobi Okafor", "Works in Lagos"),
-        Person("Camille Girard", "Next door"),
-        Person("Jiwon Seo", "Design studio"),
-        Person("Dani Reyes", "From Valencia"),
-        Person("Lin Zhou", "Cycling buddy"),
-        Person("Anh Tran", "Pottery class"),
-        Person("Amari Mensah", "Chess club"),
-        Person("Kim Weber", "Lives in Basel"),
-        Person("Rowan Walsh", "Old coworker"),
-        Person("Ariel Paz", "Music lessons")
+        Person("Emma", "555 0104"),
+        Person("David", "555 0112"),
+        Person("Clara", "555 0119"),
+        Person("Sam", "555 0123"),
+        Person("Hannah", "555 0136"),
+        Person("Ben", "555 0141"),
+        Person("Julia", "555 0148"),
+        Person("Mark", "555 0152"),
+        Person("Nina", "555 0159"),
+        Person("Alex", "555 0164"),
+        Person("Laura", "555 0171"),
+        Person("Tom", "555 0178"),
+        Person("Grace", "555 0183"),
+        Person("Owen", "555 0189"),
+        Person("Kate", "555 0192"),
+        Person("Paul", "555 0197")
     )
 
     val chat: List<Chat> = listOf(
-        Chat(false, "Are we still on for the coast this weekend?"),
-        Chat(true, "Yes, I cleared Friday afternoon so we can beat traffic."),
-        Chat(false, "Nice! What time should I be ready?"),
-        Chat(true, "Around three if that works for you."),
-        Chat(false, "Works for me. Should I pack food for Friday night or stop on the way?"),
-        Chat(true, "Let's stop at that bakery before the bridge and grab bread and soup."),
-        Chat(false, "Good call. I'll bring coffee beans and the small kettle."),
-        Chat(true, "Thank you, the place only has instant."),
-        Chat(false, "Did you check the weather for Saturday?"),
-        Chat(true, "Clear in the morning, light rain after four."),
-        Chat(false, "So we do the headland trail early and stay in for dinner."),
-        Chat(true, "Exactly. Bring a warm jacket, it gets windy up there."),
-        Chat(false, "Already by the door. Do we need cash for the ferry?"),
-        Chat(true, "Card is fine now. See you Friday!")
+        Chat(false, "Are we still meeting at two?"),
+        Chat(true, "Running ten minutes late."),
+        Chat(false, "No problem. Same place?"),
+        Chat(true, "Yes, near the main entrance."),
+        Chat(false, "Can you send the address again?"),
+        Chat(true, "Just sent it to your email."),
+        Chat(false, "Got it, thanks. I will head over now."),
+        Chat(true, "Sounds good. Let me know when you get there."),
+        Chat(false, "Do you need me to print the notes?"),
+        Chat(true, "No need, I have them on my laptop."),
+        Chat(false, "Okay. Parking looks busy on this street."),
+        Chat(true, "There is a garage one block north."),
+        Chat(false, "Found a spot. Walking over now."),
+        Chat(true, "See you in a few minutes.")
     )
 
     val replies: List<String> = listOf(
-        "Sounds good to me.",
-        "Works on my end.",
-        "I can bring that along.",
-        "Let's check again on Friday morning.",
-        "Good thinking, I almost forgot.",
-        "Sure, take your time.",
-        "Count me in.",
-        "Just let me know when you leave."
+        "See you then.",
+        "Let me know when you arrive.",
+        "Sent the address.",
+        "I will check and get back to you.",
+        "Call you in ten minutes.",
+        "No problem.",
+        "Sounds good.",
+        "Works for me."
     )
 
     val quickReplies: List<String> = listOf(
-        "Sounds good",
-        "On my way",
-        "See you soon",
         "Works for me",
+        "On my way",
+        "Got it, thanks",
+        "Will do",
         "Thanks"
     )
 
     val mails: List<Mail> = listOf(
         Mail(
-            "Noor Haddad",
-            "Keys for Saturday",
-            "I left the spare set with the downstairs neighbor in case you arrive early.",
+            "Emma",
+            "Meeting moved to 14:00",
+            "We pushed the weekly call back by an hour today.",
             "16:40"
         ),
         Mail(
-            "Harbor bakery",
-            "Your sourdough order",
-            "Your two country loaves will be ready for pickup after nine tomorrow.",
+            "Payroll",
+            "Statement for November",
+            "Your monthly pay statement is ready to view in your account.",
             "14:15"
         ),
         Mail(
-            "Robin Lind",
-            "Photos from the hike",
-            "Uploaded the ridge shots to our shared folder, let me know which ones to print.",
+            "Clara",
+            "Photos from Tuesday",
+            "I added the pictures from the site visit to the shared folder.",
             "11:30"
         ),
         Mail(
-            "City library",
-            "Two books due soon",
-            "The paperback on woodworking and the atlas are due back this Thursday.",
+            "IT",
+            "Password changed",
+            "Your account password was updated from a new browser.",
             "09:05"
         ),
         Mail(
-            "Kiran Mehta",
-            "Dinner next week",
-            "Are you free Tuesday evening to try the new dumpling spot by the canal?",
+            "Hannah",
+            "Lunch tomorrow",
+            "Let me know if noon works to grab lunch near the office.",
             "Yesterday"
         ),
         Mail(
-            "North clinic",
+            "Calendar",
             "Appointment reminder",
-            "Your annual checkup is set for Thursday at ten in the morning.",
+            "Your dentist appointment is scheduled for Thursday at 10:00.",
             "Yesterday"
         ),
         Mail(
-            "Sasha Novak",
-            "Book club pick",
-            "We settled on the short story collection for January, about two hundred pages.",
+            "Julia",
+            "Office event photos",
+            "Here are the photos from last week if you want to save them.",
             "Dec 21"
         ),
         Mail(
-            "River bike shop",
-            "Wheel true and brake pads",
-            "Your commuter bike is tuned up and ready whenever you want to swing by.",
+            "Billing",
+            "Invoice for November",
+            "Your November invoice is attached and due on the first of the month.",
             "Dec 20"
         ),
         Mail(
-            "Tobi Okafor",
-            "Train tickets",
-            "Booked the afternoon express so we have time for coffee near the station.",
+            "Nina",
+            "Updated schedule",
+            "I sent over the revised dates for next month.",
             "Dec 19"
         ),
         Mail(
-            "Loom pottery",
-            "Winter kiln schedule",
-            "Glaze firing starts Friday morning, please label your bowls on the bottom.",
+            "Support",
+            "Ticket closed",
+            "Your request has been marked as resolved.",
             "Dec 17"
         )
     )
 
     val tracks: List<Track> = listOf(
-        Track("Late ferry home", "Maren Sol", "Harbor glass", 214),
-        Track("Paper lanterns", "Bram Vermeer", "Quiet street", 186),
-        Track("Rain on tin", "Pebble yard", "North window", 248),
-        Track("Cedar smoke", "Hana Osei", "Dry hills", 195),
-        Track("Second cup", "Mina Kora", "Morning table", 162),
-        Track("Blue gravel", "Dario Bellini", "Long drive", 279),
-        Track("Glass hallway", "Idris Kane", "After six", 231),
-        Track("Warm static", "Linden street", "Coastline notes", 304)
+        Track("Sunday", "Eric", "North", 214),
+        Track("Drive", "Vera", "Transit", 186),
+        Track("Home", "Nolan", "Rooms", 248),
+        Track("October", "Tessa", "Months", 195),
+        Track("Morning", "Jude", "Hours", 162),
+        Track("Coast", "Joel", "Maps", 279),
+        Track("Two days", "Adam", "Later", 231),
+        Track("Station", "Maya", "Lines", 304)
     )
 
     val alarms: List<Alarm> = listOf(
-        Alarm("06:30", "Morning run", "Mon, Wed, Fri"),
-        Alarm("07:15", "Wake up", "Weekdays"),
-        Alarm("08:45", "Weekend coffee", "Sat, Sun"),
-        Alarm("13:00", "Take vitamins", "Every day"),
-        Alarm("22:15", "Read before sleep", "Sun to Thu")
+        Alarm("06:30", "Gym", "Mon, Wed, Fri"),
+        Alarm("07:15", "Work", "Weekdays"),
+        Alarm("08:45", "Weekend", "Sat, Sun"),
+        Alarm("13:00", "Lunch", "Every day"),
+        Alarm("22:15", "Bedtime", "Sun to Thu")
     )
 
     val tasks: List<String> = listOf(
-        "Buy coffee beans",
-        "Water the balcony plants",
-        "Return library books",
-        "Pick up dry cleaning",
+        "Buy groceries",
+        "Pay rent",
         "Call the dentist",
-        "Replace kitchen light bulb",
-        "Pack rain jacket",
-        "Pay electricity bill",
-        "Sharpen chef knife",
-        "Clean bike chain"
+        "Send invoice",
+        "Pick up laundry",
+        "Book flight",
+        "Renew passport",
+        "Pay electric bill",
+        "Reply to email",
+        "Schedule car service"
     )
 
     val asks: List<Ask> = listOf(
         Ask(
             "Delete message?",
-            "This removes the thread from your inbox and cannot be undone.",
+            "This message will be permanently removed.",
             "Delete",
             "Cancel"
         ),
         Ask(
             "Sign out?",
-            "Your saved drafts stay on this device until you sign back in.",
+            "You will need to sign in again to sync your account.",
             "Sign out",
             "Stay signed in"
         ),
         Ask(
             "Discard draft?",
-            "Your unsent reply will be lost if you leave now.",
+            "Your unsent changes will be lost.",
             "Discard",
             "Keep editing"
         ),
         Ask(
             "Allow location access?",
-            "Used to show nearby transit stops and local weather forecasts.",
+            "Used to show local weather and nearby places.",
             "Allow",
             "Not now"
         ),
         Ask(
-            "Reset preferences?",
-            "All custom colors, alarms, and sorting options return to default.",
+            "Reset settings?",
+            "All settings will return to their default values.",
             "Reset",
             "Cancel"
         )
     )
 
     val notices: List<Notice> = listOf(
-        Notice("Conversation archived", "Undo"),
+        Notice("Message archived", "Undo"),
         Notice("Moved to trash", "Undo"),
         Notice("Link copied", "Share"),
         Notice("No internet connection", "Retry"),
         Notice("Alarm set for 07:15", "Change"),
-        Notice("Photo saved to downloads", "View")
+        Notice("Saved to downloads", "View")
     )
 
     val places: List<Place> = listOf(
-        Place("Kyoto", "Japan"),
+        Place("Tokyo", "Japan"),
         Place("Lisbon", "Portugal"),
-        Place("Machu Picchu", "Peru"),
+        Place("Lima", "Peru"),
         Place("Reykjavik", "Iceland"),
-        Place("Petra", "Jordan"),
-        Place("Bergen", "Norway"),
-        Place("Marrakesh", "Morocco"),
-        Place("Acropolis", "Greece"),
-        Place("Oaxaca", "Mexico"),
-        Place("Ghent", "Belgium")
+        Place("Amman", "Jordan"),
+        Place("Oslo", "Norway"),
+        Place("Casablanca", "Morocco"),
+        Place("Athens", "Greece"),
+        Place("Mexico City", "Mexico"),
+        Place("Brussels", "Belgium")
     )
 
     val events: List<Event> = listOf(
-        Event("Dentist checkup", "Thu 10:00", "North clinic"),
-        Event("Pottery workshop", "Fri 18:30", "Loom studio"),
-        Event("Saturday market", "Sat 09:00", "Harbor square"),
-        Event("Dinner with Kiran", "Tue 19:30", "Canal noodle house"),
-        Event("Book club", "Wed 19:00", "Maple corner cafe"),
-        Event("Morning run", "Sun 08:00", "Riverfront path")
+        Event("Dentist", "Thu 10:00", "Dental clinic"),
+        Event("Team meeting", "Fri 14:00", "Room 4B"),
+        Event("Project review", "Mon 11:00", "Main office"),
+        Event("Lunch with Hannah", "Tue 12:30", "City center"),
+        Event("Gym", "Wed 18:00", "Fitness center"),
+        Event("Flight to Oslo", "Sat 08:30", "Terminal 2")
     )
 
     val actions: List<String> = listOf(
@@ -252,14 +252,14 @@ object Sample {
     )
 
     val interests: List<String> = listOf(
-        "Hiking",
-        "Cooking",
-        "Film photography",
-        "Cycling",
-        "Ceramics",
-        "Jazz",
-        "Gardening",
-        "Woodworking"
+        "Music",
+        "Sports",
+        "Travel",
+        "News",
+        "Food",
+        "Science",
+        "Film",
+        "Books"
     )
 
     val tabs: List<String> = listOf(
@@ -285,16 +285,16 @@ object Sample {
     )
 
     val searches: List<String> = listOf(
-        "Sourdough bread recipe",
-        "Weekend ferry schedule",
-        "Waterproof rain jacket",
-        "Indoor plants low light",
-        "Local farmers market",
-        "Easy weeknight soup",
-        "Bike tire pressure",
-        "Ceramic coffee mug",
-        "Quiet coastal towns",
-        "Cast iron care"
+        "Weather tomorrow",
+        "Flights to Oslo",
+        "Train schedule",
+        "Post office hours",
+        "Currency converter",
+        "Grocery store nearby",
+        "Passport renewal",
+        "Local news",
+        "Parking near station",
+        "Time in Tokyo"
     )
 
     val fields: List<String> = listOf(
@@ -309,23 +309,22 @@ object Sample {
     )
 
     val fieldErrors: List<String> = listOf(
-        "Too short, use eight characters",
-        "Invalid email, include an @ sign",
-        "Letters not allowed, enter digits only",
-        "Date passed, pick a future day"
+        "Use at least 8 characters",
+        "Enter a valid email address",
+        "Enter numbers only",
+        "Choose a future date"
     )
 
     val paragraph: String =
-        "Rain tapped on the kitchen skylight while the kettle began to hum. " +
-            "Mira set two mugs beside the breadboard and opened the back door a crack. " +
-            "Cool air drifted in from the garden, smelling of wet cedar and rosemary. " +
-            "Across the narrow lane, a single porch lamp stayed lit against the pale gray morning sky."
+        "Typography shapes how clearly text reads at different sizes. " +
+            "Consistent spacing, open counters, and balanced line height help the eye move across each line without strain. " +
+            "Simple proportions keep headings, labels, and longer paragraphs legible on paper and on screens."
 
     val pangrams: List<String> = listOf(
-        "Warm light over quiet water",
-        "Fresh figs and warm bread",
-        "Quiet streets before dawn",
-        "Salt air by the harbor",
-        "Cold rain on glass"
+        "Quick notes for today",
+        "Early flight on Monday",
+        "Open daily nine to five",
+        "One hour by train",
+        "Next bus at twelve"
     )
 }

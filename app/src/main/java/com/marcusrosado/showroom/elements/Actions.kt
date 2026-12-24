@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -121,14 +120,15 @@ private fun Presses(source: MutableInteractionSource, beat: Int, mine: Boolean) 
 }
 
 @Composable
-private fun People(state: LazyListState = rememberLazyListState(), bottom: Dp = 104.dp) {
-    LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = bottom)) {
+private fun People(state: LazyListState = rememberLazyListState(), scrolls: Boolean = true) {
+    LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = 104.dp), userScrollEnabled = scrolls) {
         items(Sample.people.size) { i ->
             ListItem(
                 leadingContent = { PersonPhoto(i, Modifier.size(48.dp).clip(CircleShape), zoom = 0.8f) },
                 supportingContent = { Text(Sample.people[i].note) },
             ) { Text(Sample.people[i].name) }
         }
+        item { Spacer(Modifier.navigationBarsPadding()) }
     }
 }
 
@@ -487,7 +487,7 @@ private fun Split(
         Sym(act.fill, Modifier.size(SplitButtonDefaults.leadingButtonIconSizeFor(height)), act.label.takeIf { !label })
         if (label) {
             Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
-            Text(act.label, style = ButtonDefaults.textStyleFor(height), maxLines = 1)
+            Text(act.label, style = ButtonDefaults.textStyleFor(height), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
     val trailing: @Composable RowScope.() -> Unit = {
@@ -550,16 +550,14 @@ private val SplitButtons = element(
     specimen("SplitButtonDefaults.TonalLeadingButton", "TonalTrailingButton") { Split(Kind.Tonal, first = 1) }
     specimen("SplitButtonDefaults.ElevatedLeadingButton", "ElevatedTrailingButton") { Split(Kind.Elevated, first = 2) }
     specimen("SplitButtonDefaults.OutlinedLeadingButton", "OutlinedTrailingButton") { Split(Kind.Outlined, first = 3) }
-    specimen("SplitButtonDefaults.leadingButtonShapesFor", "trailingButtonShapesFor", "ExtraSmall", "Medium", "Large", "ExtraLarge") {
-        Stack {
+    specimen("SplitButtonDefaults.leadingButtonShapesFor", "trailingButtonShapesFor", "ExtraSmall", "Medium", "Large", "ExtraLarge", bleed = true) {
+        // The largest one is just as wide as a narrow page leaves room for without the usual margins.
+        Stack(Modifier.padding(8.dp, 24.dp)) {
             Split(Kind.Filled, SplitButtonDefaults.ExtraSmallContainerHeight, first = 1)
             Split(Kind.Tonal, SplitButtonDefaults.SmallContainerHeight, first = 1)
             Split(Kind.Filled, SplitButtonDefaults.MediumContainerHeight, first = 1)
-            // The two largest are wider than a narrow page.
-            Box(Modifier.horizontalScroll(rememberScrollState())) { Split(Kind.Tonal, SplitButtonDefaults.LargeContainerHeight, first = 2) }
-            Box(Modifier.horizontalScroll(rememberScrollState())) {
-                Split(Kind.Filled, SplitButtonDefaults.ExtraLargeContainerHeight, first = 2, label = false)
-            }
+            Split(Kind.Tonal, SplitButtonDefaults.LargeContainerHeight, first = 2)
+            Split(Kind.Filled, SplitButtonDefaults.ExtraLargeContainerHeight, first = 2, label = false)
         }
     }
 }
@@ -840,15 +838,13 @@ private val Fabs = element(
             Switch(shown, { shown = it })
         }
     }
-    specimen("Modifier.animateFloatingActionButton", bleed = true) {
-        MiniScreen {
-            val list = rememberLazyListState()
-            People(list)
-            MediumFloatingActionButton(
-                {},
-                Modifier.align(Alignment.BottomEnd).padding(16.dp).animateFloatingActionButton(list.showsControls(), Alignment.BottomEnd),
-            ) { Sym(R.drawable.sym_person_add, Modifier.size(FloatingActionButtonDefaults.MediumIconSize), "Add") }
-        }
+    screen("Modifier.animateFloatingActionButton") {
+        val list = rememberLazyListState()
+        People(list)
+        MediumFloatingActionButton(
+            {},
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).animateFloatingActionButton(list.showsControls(), Alignment.BottomEnd),
+        ) { Sym(R.drawable.sym_person_add, Modifier.size(FloatingActionButtonDefaults.MediumIconSize), "Add") }
     }
 }
 
@@ -897,18 +893,16 @@ private val ExtendedFabs = element(
             ExtendedFloatingActionButton({}) { Text(Sample.actions[2]) }
         }
     }
-    specimen("expanded", "lastScrolledForward", bleed = true) {
-        MiniScreen {
-            val list = rememberLazyListState()
-            People(list)
-            SmallExtendedFloatingActionButton(
-                text = { Text(Sample.actions[11]) },
-                icon = { Sym(R.drawable.sym_add_notes, description = Sample.actions[11]) },
-                onClick = {},
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                expanded = list.showsControls(),
-            )
-        }
+    screen("expanded", "lastScrolledForward") {
+        val list = rememberLazyListState()
+        People(list)
+        SmallExtendedFloatingActionButton(
+            text = { Text(Sample.actions[11]) },
+            icon = { Sym(R.drawable.sym_add_notes, description = Sample.actions[11]) },
+            onClick = {},
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
+            expanded = list.showsControls(),
+        )
     }
 }
 
@@ -971,7 +965,7 @@ private fun FabMenu(
 private fun FabMenuScreen(size: Int, side: Alignment.Horizontal, place: Alignment, container: Color, strong: Color) = MiniScreen(480.dp) {
     var open by remember { mutableStateOf(false) }
     BackHandler(open) { open = false }
-    People()
+    People(scrolls = false)
     FabMenu(open, { open = it }, size, Modifier.align(place), side, container = container, strong = strong)
 }
 
@@ -1146,30 +1140,30 @@ private val Toolbars = element(
             }
         }
     }
-    specimen("FloatingToolbarDefaults.exitAlwaysScrollBehavior", "FloatingToolbarExitDirection", "ScreenOffset", bleed = true) {
+    screen("FloatingToolbarDefaults.exitAlwaysScrollBehavior", "FloatingToolbarExitDirection", "ScreenOffset") {
         val behavior = FloatingToolbarDefaults.exitAlwaysScrollBehavior(FloatingToolbarExitDirection.Bottom)
-        MiniScreen(modifier = Modifier.nestedScroll(behavior)) {
+        Box(Modifier.fillMaxSize().nestedScroll(behavior)) {
             People()
             HorizontalFloatingToolbar(
                 expanded = true,
-                modifier = Modifier.align(Alignment.BottomCenter).offset(y = -FloatingToolbarDefaults.ScreenOffset),
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().offset(y = -FloatingToolbarDefaults.ScreenOffset),
                 colors = barColors(true),
                 scrollBehavior = behavior,
                 expandedShadowElevation = 3.dp,
             ) { BarMarks(true, 4) }
         }
     }
-    specimen("Modifier.floatingToolbarVerticalNestedScroll", bleed = true) {
+    screen("Modifier.floatingToolbarVerticalNestedScroll") {
         var open by remember { mutableStateOf(true) }
         val follow = with(FloatingToolbarDefaults) {
             Modifier.floatingToolbarVerticalNestedScroll(open, onExpand = { open = true }, onCollapse = { open = false })
         }
-        MiniScreen(modifier = follow) {
+        Box(Modifier.fillMaxSize().then(follow)) {
             People()
             VerticalFloatingToolbar(
                 expanded = open,
                 floatingActionButton = { BarFab(false, if (open) R.drawable.sym_close else R.drawable.sym_edit, if (open) "Collapse" else "Expand") { open = !open } },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(FloatingToolbarDefaults.ScreenOffset),
+                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(FloatingToolbarDefaults.ScreenOffset),
             ) { BarMarks(false) }
         }
     }

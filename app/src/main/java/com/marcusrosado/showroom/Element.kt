@@ -12,7 +12,7 @@ enum class Tab(val label: String, @DrawableRes val icon: Int, @DrawableRes val i
     Shapes("Shapes", R.drawable.sym_interests, R.drawable.sym_interests_fill),
     Motion("Motion", R.drawable.sym_animation, R.drawable.sym_animation_fill),
     Style("Style", R.drawable.sym_style, R.drawable.sym_style_fill),
-    Showcases("Showcases", R.drawable.sym_smartphone, R.drawable.sym_smartphone_fill),
+    Showcases("Apps", R.drawable.sym_smartphone, R.drawable.sym_smartphone_fill),
 }
 
 /** One live example on an element's page. [name] is what it is called in the library. */
@@ -24,6 +24,10 @@ class Specimen(
     val raised: Boolean,
     /** Other library names this example uses, so search finds it by them. */
     val also: List<String>,
+    /** Needs up and down for itself, so the page only shows it and a tap opens it over the whole pane. */
+    val screen: Boolean = false,
+    /** A [screen] that brings its own app bar, with a `BackButton` in it. */
+    val ownBar: Boolean = false,
     val content: @Composable BoxScope.() -> Unit,
 )
 
@@ -65,7 +69,20 @@ class Specimens {
         raised: Boolean = false,
         content: @Composable BoxScope.() -> Unit,
     ) {
-        all += Specimen(name, bleed, raised, also.toList(), content)
+        all += Specimen(name, bleed, raised, also.toList(), content = content)
+    }
+
+    /**
+     * An example that scrolls, or is dragged up and down. The page itself is the only thing that
+     * scrolls on an element's page, so this one is a still picture there and opens full screen.
+     */
+    fun screen(
+        name: String,
+        vararg also: String,
+        ownBar: Boolean = false,
+        content: @Composable BoxScope.() -> Unit,
+    ) {
+        all += Specimen(name, bleed = true, raised = false, also = also.toList(), screen = true, ownBar = ownBar, content = content)
     }
 }
 

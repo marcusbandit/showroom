@@ -17,7 +17,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,7 +102,6 @@ import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Sample
 import com.marcusrosado.showroom.element
 import com.marcusrosado.showroom.ui.Flow
-import com.marcusrosado.showroom.ui.MiniScreen
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Stack
 import com.marcusrosado.showroom.ui.Sym
@@ -943,6 +941,9 @@ private object Workdays : SelectableDates {
     override fun isSelectableYear(year: Int) = year >= LocalDate.now().year
 }
 
+/** As many years as fit under the calendar's header, so picking one never scrolls. */
+private val Years = LocalDate.now().year.let { it - 8..it + 9 }
+
 private val DatePickers = element(
     name = "Date picker",
     icon = R.drawable.sym_calendar_month,
@@ -963,7 +964,7 @@ private val DatePickers = element(
     },
 ) {
     specimen("DatePicker", "rememberDatePickerState", bleed = true, raised = true) {
-        val state = rememberDatePickerState(initialSelectedDate = LocalDate.now())
+        val state = rememberDatePickerState(initialSelectedDate = LocalDate.now(), yearRange = Years)
         Fit(360.dp) { DatePicker(state, Modifier.widthIn(max = 480.dp), colors = dateColors(), focusRequester = null) }
     }
     specimen("DatePickerDialog") {
@@ -980,11 +981,11 @@ private val DatePickers = element(
         }
     }
     specimen("DisplayMode.Input", bleed = true, raised = true) {
-        val state = rememberDatePickerState(initialSelectedDate = LocalDate.now(), initialDisplayMode = DisplayMode.Input)
+        val state = rememberDatePickerState(initialSelectedDate = LocalDate.now(), yearRange = Years, initialDisplayMode = DisplayMode.Input)
         Fit(360.dp) { DatePicker(state, Modifier.widthIn(max = 480.dp), colors = dateColors(), focusRequester = null) }
     }
     specimen("SelectableDates", bleed = true, raised = true) {
-        val state = rememberDatePickerState(initialSelectedDate = null, initialDisplayedMonth = YearMonth.now(), selectableDates = Workdays)
+        val state = rememberDatePickerState(initialSelectedDate = null, initialDisplayedMonth = YearMonth.now(), yearRange = Years, selectableDates = Workdays)
         Fit(360.dp) {
             DatePicker(
                 state, Modifier.widthIn(max = 480.dp).padding(vertical = 12.dp), colors = dateColors(),
@@ -994,7 +995,7 @@ private val DatePickers = element(
     }
     specimen("DatePickerDefaults.colors", bleed = true) {
         val c = MaterialTheme.colorScheme
-        val state = rememberDatePickerState(initialSelectedDate = day(14))
+        val state = rememberDatePickerState(initialSelectedDate = day(14), yearRange = Years)
         Fit(360.dp) {
             DatePicker(
                 state, Modifier.fillMaxWidth(), title = null, focusRequester = null,
@@ -1045,23 +1046,21 @@ private val DateRangePickers = element(
         }
     },
 ) {
-    specimen("DateRangePicker", "rememberDateRangePickerState", bleed = true) {
-        MiniScreen(580.dp) {
-            val state = rememberDateRangePickerState(day(8), day(17))
-            Fit(360.dp) {
-                DateRangePicker(
-                    state, Modifier.widthIn(max = 480.dp).padding(top = 16.dp),
-                    colors = dateColors(MaterialTheme.colorScheme.surface), focusRequester = null,
-                )
-            }
+    screen("DateRangePicker", "rememberDateRangePickerState") {
+        val state = rememberDateRangePickerState(day(8), day(17))
+        Fit(360.dp) {
+            DateRangePicker(
+                state, Modifier.widthIn(max = 480.dp).fillMaxHeight(),
+                colors = dateColors(MaterialTheme.colorScheme.surface), focusRequester = null,
+            )
         }
     }
     specimen("DisplayMode.Input", bleed = true, raised = true) {
         val state = rememberDateRangePickerState(day(8), day(17), initialDisplayMode = DisplayMode.Input)
         Fit(360.dp) {
-            // Switching to the calendar needs a height of its own inside a page that scrolls.
+            // No way over to the calendar from here: its months scroll up and down.
             DateRangePicker(
-                state, Modifier.widthIn(max = 480.dp).heightIn(max = 560.dp).padding(top = 16.dp), colors = dateColors(), focusRequester = null,
+                state, Modifier.widthIn(max = 480.dp).padding(vertical = 16.dp), colors = dateColors(), showModeToggle = false, focusRequester = null,
             )
         }
     }
@@ -1140,9 +1139,9 @@ private val TimePickers = element(
     }
     specimen("TimePickerLayoutType.Horizontal", bleed = true, raised = true) {
         val state = rememberTimePickerState(10, 10, is24Hour = false)
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
-        ) { TimePicker(state, TimePickerDefaults.shapes(), layoutType = TimePickerLayoutType.Horizontal) }
+        Box(Modifier.padding(horizontal = 12.dp, vertical = 24.dp)) {
+            Fit(532.dp) { TimePicker(state, TimePickerDefaults.shapes(), layoutType = TimePickerLayoutType.Horizontal) }
+        }
     }
     specimen("TimeInput", raised = true) {
         val state = rememberTimePickerState(8, 45, is24Hour = false)

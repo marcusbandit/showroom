@@ -23,7 +23,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -43,6 +42,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
@@ -81,9 +82,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -118,7 +121,9 @@ import com.marcusrosado.showroom.Ask
 import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Sample
 import com.marcusrosado.showroom.element
+import com.marcusrosado.showroom.ui.BackButton
 import com.marcusrosado.showroom.ui.Flow
+import com.marcusrosado.showroom.ui.LocalNavBar
 import com.marcusrosado.showroom.ui.MiniScreen
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Stack
@@ -1009,7 +1014,8 @@ private val Swipes = element(
 
 @Composable
 private fun Inbox() {
-    val here = remember { mutableStateListOf(1, 2, 3, 4, 5, 6) }
+    // One is left out for the button to add.
+    val here = remember { Sample.mails.indices.drop(1).toMutableStateList() }
     val starred = remember { mutableStateListOf(2, 4) }
     var saved by remember { mutableStateOf(false) }
     val snackbars = remember { SnackbarHostState() }
@@ -1025,6 +1031,7 @@ private fun Inbox() {
         topBar = {
             TopAppBar(
                 title = { Text(Sample.tabs[if (saved) 4 else 1]) },
+                navigationIcon = { BackButton() },
                 actions = { Box(Modifier.padding(end = 12.dp)) { Avatar(0, 32.dp) } },
                 scrollBehavior = behavior,
             )
@@ -1093,7 +1100,7 @@ private val Scaffolds = element(
         }
     },
 ) {
-    specimen("Scaffold", "SnackbarHost", "FloatingActionButton", bleed = true) { MiniScreen(560.dp) { Inbox() } }
+    screen("Scaffold", "SnackbarHost", "FloatingActionButton", ownBar = true) { Inbox() }
     specimen("FabPosition", "Scaffold", bleed = true) {
         MiniScreen(320.dp) {
             var at by remember { mutableIntStateOf(1) }
@@ -1111,9 +1118,7 @@ private val Scaffolds = element(
                     floatingActionButtonPosition = places[at],
                 ) { inner ->
                     Box(Modifier.fillMaxWidth().padding(inner).padding(top = 20.dp), Alignment.TopCenter) {
-                        Row(Modifier.padding(horizontal = 8.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                            names.forEachIndexed { i, label -> Choice(i, names.size, at == i, label) { at = i } }
-                        }
+                        Choices(names, at, Modifier.padding(horizontal = 8.dp)) { at = it }
                     }
                 }
             }
@@ -1121,19 +1126,31 @@ private val Scaffolds = element(
     }
 }
 
-/** One of a few connected choices. */
+/** A few connected choices that share the width they get. */
 @Composable
-private fun Choice(index: Int, count: Int, picked: Boolean, label: String, onPick: () -> Unit) = ToggleButton(
-    checked = picked,
-    onCheckedChange = { onPick() },
-    shapes = when (index) {
-        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-        count - 1 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-    },
-) { Text(label, maxLines = 1) }
+private fun Choices(names: List<String>, picked: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) = Row(
+    modifier.widthIn(max = 420.dp).fillMaxWidth(), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+) {
+    names.forEachIndexed { i, label ->
+        ToggleButton(
+            checked = picked == i,
+            onCheckedChange = { onPick(i) },
+            modifier = Modifier.weight(1f),
+            shapes = when (i) {
+                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                names.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            },
+            contentPadding = PaddingValues(horizontal = 4.dp),
+        ) { Text(label, maxLines = 1, softWrap = false) }
+    }
+}
 
 // Scrollbar
+
+/** The end of a list: as tall as what the phone's navigation bar still covers. */
+@Composable
+private fun UnderBar() = Spacer(Modifier.navigationBarsPadding())
 
 /** Where the thumb is, turned into a scroll of the same size. */
 private fun ScrollIndicatorState.distanceTo(fraction: Float) = fraction * (contentSize - viewportSize).coerceAtLeast(0) - scrollOffset
@@ -1162,64 +1179,64 @@ private val Scrollbars = element(
         }
     },
 ) {
-    specimen("interactiveScrollbar", "InteractiveScrollbarDefaults", bleed = true) {
-        MiniScreen(420.dp) {
-            val state = rememberLazyListState()
-            val scope = rememberCoroutineScope()
-            val bar = state.scrollIndicatorState
-            LazyColumn(
-                Modifier.fillMaxSize().then(
-                    if (bar == null) Modifier else Modifier.interactiveScrollbar(
-                        bar, Orientation.Vertical,
-                        onThumbDrag = { state.dispatchRawDelta(bar.distanceTo(it)) },
-                        onTrackPress = { scope.launch { state.animateScrollBy(bar.distanceTo(it)) } },
-                    ),
+    screen("interactiveScrollbar", "InteractiveScrollbarDefaults") {
+        val state = rememberLazyListState()
+        val scope = rememberCoroutineScope()
+        val bar = state.scrollIndicatorState
+        LazyColumn(
+            Modifier.fillMaxSize().then(
+                if (bar == null) Modifier else Modifier.interactiveScrollbar(
+                    bar, Orientation.Vertical,
+                    onThumbDrag = { state.dispatchRawDelta(bar.distanceTo(it)) },
+                    onTrackPress = { scope.launch { state.animateScrollBy(bar.distanceTo(it)) } },
+                    isFadeEnabled = false,
                 ),
-                state, contentPadding = PaddingValues(end = 12.dp),
-            ) {
-                items(Sample.people.size * 3) { i ->
-                    ListItem(leadingContent = { Avatar(i) }, supportingContent = { Text(note(i)) }) { Text(name(i)) }
-                }
+            ),
+            state, contentPadding = PaddingValues(end = 12.dp),
+        ) {
+            items(Sample.people.size * 3) { i ->
+                ListItem(leadingContent = { Avatar(i) }, supportingContent = { Text(note(i)) }) { Text(name(i)) }
             }
+            item { UnderBar() }
         }
     }
-    specimen("InteractiveScrollbarDefaults.colors", "interactiveScrollbar", bleed = true) {
-        MiniScreen(420.dp) {
-            val state = rememberLazyGridState()
-            val scope = rememberCoroutineScope()
-            val bar = state.scrollIndicatorState
-            val c = MaterialTheme.colorScheme
-            val colors = InteractiveScrollbarDefaults.colors(
-                thumbColor = c.tertiary, pressedThumbColor = c.primary, draggedThumbColor = c.primary, trackColor = c.tertiaryContainer,
-            )
-            LazyVerticalGrid(
-                GridCells.Adaptive(96.dp),
-                Modifier.fillMaxSize().then(
-                    if (bar == null) Modifier else Modifier.interactiveScrollbar(
-                        bar, Orientation.Vertical,
-                        onThumbDrag = { state.dispatchRawDelta(bar.distanceTo(it)) },
-                        onTrackPress = { scope.launch { state.animateScrollBy(bar.distanceTo(it)) } },
-                        thickness = 12.dp, isFadeEnabled = false, mainAxisTrackInset = 12.dp, crossAxisTrackInset = 6.dp, colors = colors,
-                    ),
+    screen("InteractiveScrollbarDefaults.colors", "interactiveScrollbar") {
+        val state = rememberLazyGridState()
+        val scope = rememberCoroutineScope()
+        val bar = state.scrollIndicatorState
+        val c = MaterialTheme.colorScheme
+        val colors = InteractiveScrollbarDefaults.colors(
+            thumbColor = c.tertiary, pressedThumbColor = c.primary, draggedThumbColor = c.primary, trackColor = c.tertiaryContainer,
+        )
+        LazyVerticalGrid(
+            GridCells.Adaptive(96.dp),
+            Modifier.fillMaxSize().then(
+                if (bar == null) Modifier else Modifier.interactiveScrollbar(
+                    bar, Orientation.Vertical,
+                    onThumbDrag = { state.dispatchRawDelta(bar.distanceTo(it)) },
+                    onTrackPress = { scope.launch { state.animateScrollBy(bar.distanceTo(it)) } },
+                    thickness = 12.dp, isFadeEnabled = false, mainAxisTrackInset = 12.dp, crossAxisTrackInset = 6.dp, colors = colors,
                 ),
-                state, contentPadding = PaddingValues(12.dp, 12.dp, 28.dp, 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(48) { i -> PersonPhoto(i, Modifier.aspectRatio(0.8f).clip(MaterialTheme.shapes.large), zoom = 0.4f) }
-            }
+            ),
+            state, contentPadding = PaddingValues(12.dp, 12.dp, 28.dp, 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(48) { i -> PersonPhoto(i, Modifier.aspectRatio(0.8f).clip(MaterialTheme.shapes.large), zoom = 0.4f) }
+            item(span = { GridItemSpan(maxLineSpan) }) { UnderBar() }
         }
     }
-    specimen("nonInteractiveScrollbar", "NonInteractiveScrollbarDefaults", bleed = true) {
-        MiniScreen(320.dp) {
-            val state = rememberLazyListState()
-            LazyColumn(
-                Modifier.fillMaxSize().then(state.scrollIndicatorState?.let { Modifier.nonInteractiveScrollbar(it, Orientation.Vertical) } ?: Modifier),
-                state,
-            ) {
-                items(Sample.searches.size * 2) { i ->
-                    ListItem(leadingContent = { Sym(R.drawable.sym_search) }) { Text(Sample.searches[i % Sample.searches.size]) }
-                }
+    screen("nonInteractiveScrollbar", "NonInteractiveScrollbarDefaults") {
+        val state = rememberLazyListState()
+        // It fades away while nothing moves, so it shows itself once.
+        LaunchedEffect(Unit) { delay(400); state.animateScrollBy(240f) }
+        LazyColumn(
+            Modifier.fillMaxSize().then(state.scrollIndicatorState?.let { Modifier.nonInteractiveScrollbar(it, Orientation.Vertical) } ?: Modifier),
+            state,
+        ) {
+            items(Sample.searches.size * 4) { i ->
+                ListItem(leadingContent = { Sym(R.drawable.sym_search) }) { Text(Sample.searches[i % Sample.searches.size]) }
             }
+            item { UnderBar() }
         }
     }
     specimen("Orientation.Horizontal", "nonInteractiveScrollbar", bleed = true) {
@@ -1489,7 +1506,7 @@ private fun Player() {
     val scaffold = rememberBottomSheetScaffoldState()
     BottomSheetScaffold(
         scaffoldState = scaffold,
-        sheetPeekHeight = 128.dp,
+        sheetPeekHeight = 128.dp + LocalNavBar.current,
         sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         sheetContent = {
             ListItem(
@@ -1502,7 +1519,7 @@ private fun Player() {
                     }
                 },
             ) { Text(Sample.tracks[track].title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            LazyColumn(Modifier.height(320.dp), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            LazyColumn(Modifier.height(320.dp + LocalNavBar.current), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 16.dp + LocalNavBar.current), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 itemsIndexed(Sample.tracks) { i, t ->
                     SegmentedListItem(
                         selected = i == track,
@@ -1516,7 +1533,7 @@ private fun Player() {
         },
     ) {
         LazyVerticalGrid(
-            GridCells.Adaptive(132.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 140.dp),
+            GridCells.Adaptive(132.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 140.dp + LocalNavBar.current),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(Sample.tracks.size) { i ->
@@ -1531,38 +1548,38 @@ private fun Player() {
 }
 
 @Composable
-private fun InPlaceSheet() {
+private fun BoxScope.InPlaceSheet() {
     var person by remember { mutableIntStateOf(0) }
-    val state = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    // The sheet that is up from the start is not the back gesture's to close, only one that was asked for.
+    var asked by remember { mutableStateOf(false) }
+    val state = rememberBottomSheetState(SheetValue.Expanded, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
     val shown = state.isVisible || state.targetValue != SheetValue.Hidden
     val dim by animateFloatAsState(if (state.targetValue != SheetValue.Hidden) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "dim")
-    MiniScreen(480.dp) {
-        LazyVerticalGrid(
-            GridCells.Adaptive(104.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(Sample.people.size) { i ->
-                PersonPhoto(
-                    i, Modifier.aspectRatio(0.85f).clip(MaterialTheme.shapes.extraLarge).clickable { person = i; scope.launch { state.show() } },
-                    zoom = 0.4f, contentDescription = name(i),
-                )
+    LazyVerticalGrid(
+        GridCells.Adaptive(104.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(Sample.people.size) { i ->
+            PersonPhoto(
+                i, Modifier.aspectRatio(0.85f).clip(MaterialTheme.shapes.extraLarge).clickable { person = i; asked = true; scope.launch { state.show() } },
+                zoom = 0.4f, contentDescription = name(i),
+            )
+        }
+    }
+    if (shown || dim > 0f) Scrim("Close", onClick = if (shown) ({ scope.launch { state.hide() } }) else null, alpha = { dim })
+    BottomSheet(Modifier.align(Alignment.TopCenter), state, backHandlerEnabled = asked) {
+        Row(Modifier.padding(horizontal = 24.dp), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
+            Avatar(person, 96.dp, MaterialShapes.Cookie9Sided.toShape())
+            Column {
+                Text(name(person), style = MaterialTheme.typography.headlineSmallEmphasized)
+                Text(note(person), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        if (shown || dim > 0f) Scrim("Close", onClick = if (shown) ({ scope.launch { state.hide() } }) else null, alpha = { dim })
-        BottomSheet(Modifier.align(Alignment.TopCenter), state) {
-            Row(Modifier.padding(horizontal = 24.dp), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
-                Avatar(person, 96.dp, MaterialShapes.Cookie9Sided.toShape())
-                Column {
-                    Text(name(person), style = MaterialTheme.typography.headlineSmallEmphasized)
-                    Text(note(person), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(24.dp), Arrangement.spacedBy(8.dp)) {
-                val hide = { scope.launch { state.hide() }; Unit }
-                Button(hide, ButtonDefaults.shapes(), Modifier.weight(1f)) { Text("Message", maxLines = 1) }
-                FilledTonalButton(hide, ButtonDefaults.shapes(), Modifier.weight(1f)) { Text("Call", maxLines = 1) }
-            }
+        Row(Modifier.fillMaxWidth().padding(24.dp), Arrangement.spacedBy(8.dp)) {
+            val hide = { scope.launch { state.hide() }; Unit }
+            Button(hide, ButtonDefaults.shapes(), Modifier.weight(1f)) { Text("Message", maxLines = 1) }
+            FilledTonalButton(hide, ButtonDefaults.shapes(), Modifier.weight(1f)) { Text("Call", maxLines = 1) }
         }
     }
 }
@@ -1572,16 +1589,13 @@ private fun Handles() {
     var style by remember { mutableIntStateOf(0) }
     val names = listOf("Bar", "Wide", "Photo", "None")
     val c = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.align(Alignment.CenterHorizontally).horizontalScroll(rememberScrollState()).padding(8.dp, 16.dp),
-            Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        ) { names.forEachIndexed { i, label -> Choice(i, names.size, style == i, label) { style = i } } }
-        MiniScreen(300.dp, Modifier.background(c.surface)) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Choices(names, style, Modifier.padding(8.dp, 16.dp)) { style = it }
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             val state = rememberBottomSheetState(SheetValue.PartiallyExpanded, setOf(SheetValue.PartiallyExpanded, SheetValue.Expanded))
             BottomSheetScaffold(
                 scaffoldState = rememberBottomSheetScaffoldState(state),
-                sheetPeekHeight = 148.dp,
+                sheetPeekHeight = 148.dp + LocalNavBar.current,
                 sheetContainerColor = c.surfaceContainerHigh,
                 sheetDragHandle = when (style) {
                     0 -> ({ BottomSheetDefaults.DragHandle() })
@@ -1590,7 +1604,7 @@ private fun Handles() {
                     else -> null
                 },
                 sheetContent = {
-                    Column(Modifier.padding(top = if (style == 3) 16.dp else 0.dp, bottom = 8.dp)) {
+                    Column(Modifier.padding(top = if (style == 3) 16.dp else 0.dp, bottom = 8.dp + LocalNavBar.current)) {
                         repeat(3) { i ->
                             ListItem(colors = ListItemDefaults.colors(containerColor = Color.Transparent), leadingContent = { Avatar(i + 12) }) { Text(name(i + 12)) }
                         }
@@ -1641,9 +1655,9 @@ private val Sheets = element(
             }
         }
     }
-    specimen("BottomSheetScaffold", "sheetPeekHeight", bleed = true) { MiniScreen(560.dp) { Player() } }
-    specimen("BottomSheet", "Scrim", bleed = true) { InPlaceSheet() }
-    specimen("BottomSheetDefaults.DragHandle", "sheetDragHandle", bleed = true) { Handles() }
+    screen("BottomSheetScaffold", "sheetPeekHeight") { Player() }
+    screen("BottomSheet", "Scrim") { InPlaceSheet() }
+    screen("BottomSheetDefaults.DragHandle", "sheetDragHandle") { Handles() }
     specimen("Scrim", "ScrimDefaults", bleed = true) {
         var strength by remember { mutableFloatStateOf(0.6f) }
         Column {
