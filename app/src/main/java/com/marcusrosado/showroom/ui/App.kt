@@ -100,13 +100,15 @@ private fun tabNamed(name: String): Tab? = Tab.entries.firstOrNull { it.name == 
 @Composable
 private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpened: () -> Unit) {
     val plan = rememberPlan()
-    var tab by rememberSaveable(saver = TabSaver) { mutableStateOf(Tab.Components) }
+    var tab by rememberSaveable(saver = TabSaver) { mutableStateOf(Tab.Controls) }
     var open by rememberSaveable { mutableStateOf(false) }
     var look by rememberSaveable { mutableStateOf(Look.Gallery) }
     var coloring by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable { mutableStateOf(false) }
     val offer by updates.offer.collectAsStateWithLifecycle()
     val picks = rememberSaveable(saver = PicksSaver) { mutableStateMapOf() }
+    // A page left open in a tab that an update took away has nothing to go back to.
+    if (open && picks[tab] == null) open = false
     var focus by remember { mutableStateOf<String?>(null) }
     var origin by remember { mutableStateOf<Rect?>(null) }
     var follow by remember { mutableStateOf<String?>(null) }
@@ -131,7 +133,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
     }
 
     // Back from any other tab comes home first. The detail's own back sits on top of this one.
-    BackHandler(enabled = tab != Tab.Components && !(open && !plan.two)) { tab = Tab.Components; open = false }
+    BackHandler(enabled = tab != Tab.Controls && !(open && !plan.two)) { tab = Tab.Controls; open = false }
 
     val goTo: (Tab) -> Unit = { if (it != tab) { tab = it; open = false; focus = null; visit++ } }
     val pages = rememberSaveableStateHolder()
@@ -166,7 +168,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
                             onClick = { goTo(t) },
                             icon = { Sym(if (t == tab) t.iconFill else t.icon) },
                             label = {
-                                // Five long names on the narrowest phones.
+                                // One line at every text size.
                                 Text(
                                     t.label, maxLines = 1, softWrap = false,
                                     autoSize = TextAutoSize.StepBased(8.sp, LocalTextStyle.current.fontSize, 0.5.sp),
@@ -192,7 +194,6 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
                         look = look,
                         onLook = { look = it },
                         selected = if (plan.two) shown.id else null,
-                        specimen = focus,
                         wide = plan.rail,
                         covered = open && !plan.two,
                         follow = follow,
@@ -225,7 +226,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
                             focus = focus.takeIf { element == shown },
                             visit = visit.takeIf { element == shown },
                             onColors = { coloring = true },
-                            onPick = { pick(Pick(it, from = origin)); follow = it.id },
+                            onPick = { pick(Pick(it)) },
                         )
                     }
                 }

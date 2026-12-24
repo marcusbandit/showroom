@@ -29,9 +29,9 @@ class CoverageTest {
     }
 
     @Test
-    fun `ids are unique and every tile has something behind it`() {
+    fun `ids are unique and every page has something on it`() {
         val all = Catalog.sections.flatMap { it.elements }
         assertEquals(all.size, all.map { it.id }.toSet().size)
-        assertEquals(emptyList<String>(), all.filter { it.scene == null && it.specimens.isEmpty() }.map { it.name })
+        assertEquals(emptyList<String>(), all.filter { it.specimens.isEmpty() }.map { it.name })
     }
 }

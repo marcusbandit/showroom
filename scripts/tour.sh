@@ -10,7 +10,7 @@ scroll=0
 [ "${1:-}" = --scroll ] && { scroll="$2"; shift 2; }
 ids=("$@")
 if [ ${#ids[@]} -eq 0 ]; then
-  mapfile -t ids < <(grep -rhoE '^\s+name = "[^"]+"|(element|scene)\("[^"]+"' app/src/main/java \
+  mapfile -t ids < <(grep -rhoE '^\s+name = "[^"]+"|element\("[^"]+"' app/src/main/java \
     | grep -oE '"[^"]+"' | tr -d '"' | tr 'A-Z ' 'a-z-' | sort -u)
 fi
 mkdir -p captures/tour

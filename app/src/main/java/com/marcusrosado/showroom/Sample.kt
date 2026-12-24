@@ -47,17 +47,6 @@ object Sample {
         Chat(true, "See you in a few minutes.")
     )
 
-    val replies: List<String> = listOf(
-        "See you then.",
-        "Let me know when you arrive.",
-        "Sent the address.",
-        "I will check and get back to you.",
-        "Call you in ten minutes.",
-        "No problem.",
-        "Sounds good.",
-        "Works for me."
-    )
-
     val quickReplies: List<String> = listOf(
         "Works for me",
         "On my way",

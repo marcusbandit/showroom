@@ -12,7 +12,6 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,7 +44,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
@@ -56,7 +54,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.interactiveScrollbar
 import androidx.compose.material3.rememberSearchBarState
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -81,7 +78,6 @@ import com.marcusrosado.showroom.Catalog
 import com.marcusrosado.showroom.Element
 import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Section
-import com.marcusrosado.showroom.Specimen
 import com.marcusrosado.showroom.Tab
 import com.marcusrosado.showroom.TileScope
 import kotlinx.coroutines.delay
@@ -94,7 +90,6 @@ fun Browser(
     look: Look,
     onLook: (Look) -> Unit,
     selected: String?,
-    specimen: String?,
     wide: Boolean,
     /** Something else lies over the whole of it. */
     covered: Boolean,
@@ -122,16 +117,16 @@ fun Browser(
         }
     }
 
-    // Beside a detail that moves on by itself, the list keeps up with it. What was tapped here stays where it is.
+    // The list keeps up with a detail that moves on by itself, beside it or over it. What was tapped here stays where it is.
     LaunchedEffect(selected, follow) {
         // The tab on its way out sees it too, and must leave it for the one that has it.
-        if (follow == null || follow != selected || sections.none { s -> s.elements.any { it.id == follow } }) return@LaunchedEffect
+        if (follow == null || (selected != null && follow != selected) || sections.none { s -> s.elements.any { it.id == follow } }) return@LaunchedEffect
         if (look == Look.Gallery) {
             val i = cells.indexOfFirst { it is Cell.Tile && it.element.id == follow }
             if (i >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == i }) grid.glideTo(i)
         } else {
-            val i = rows.indexOfFirst { it is Line.Name && it.element.id == follow }
-            if (i >= 0 && list.layoutInfo.visibleItemsInfo.none { rows[it.index].element?.id == follow }) list.animateScrollToItem(i)
+            val i = rows.indexOfFirst { it is Line.Row && it.element.id == follow }
+            if (i >= 0 && list.layoutInfo.visibleItemsInfo.none { it.index == i }) list.animateScrollToItem(i)
         }
         onFollowed()
     }
@@ -195,18 +190,18 @@ fun Browser(
                     sections = sections,
                     current = section,
                     look = look,
-                    onLook = onLook.takeIf { tab != Tab.Showcases },
+                    onLook = onLook,
                     onJump = { i -> scope.launch { if (look == Look.Gallery) grid.glideTo(gridHeads[i]) else list.animateScrollToItem(listHeads[i]) } },
                 )
             }
             AnimatedContent(
-                targetState = if (tab == Tab.Showcases) Look.Gallery else look,
+                targetState = look,
                 transitionSpec = { fadeIn(androidx.compose.animation.core.tween(180)) togetherWith fadeOut(androidx.compose.animation.core.tween(90)) },
                 label = "look",
             ) { l ->
                 when (l) {
                     Look.Gallery -> Gallery(cells, grid, selected, covered, onPick)
-                    Look.List -> Index(rows, list, selected, specimen, onPick)
+                    Look.List -> Index(rows, list, selected, onPick)
                 }
             }
         }
@@ -229,7 +224,7 @@ private suspend fun LazyGridState.glideTo(index: Int) {
 }
 
 @Composable
-private fun Jump(sections: List<Section>, current: Int, look: Look, onLook: ((Look) -> Unit)?, onJump: (Int) -> Unit) {
+private fun Jump(sections: List<Section>, current: Int, look: Look, onLook: (Look) -> Unit, onJump: (Int) -> Unit) {
     val state = rememberLazyListState()
     LaunchedEffect(current) { state.animateScrollToItem(current.coerceAtLeast(0), -48) }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -252,15 +247,13 @@ private fun Jump(sections: List<Section>, current: Int, look: Look, onLook: ((Lo
                 ) { Text(s.name) }
             }
         }
-        if (onLook != null) {
-            FilledTonalIconButton(
-                onClick = { onLook(if (look == Look.Gallery) Look.List else Look.Gallery) },
-                shapes = IconButtonDefaults.shapes(),
-                modifier = Modifier.padding(start = 8.dp, end = 12.dp),
-            ) {
-                if (look == Look.Gallery) Sym(R.drawable.sym_view_list, description = "List")
-                else Sym(R.drawable.sym_grid_view, description = "Gallery")
-            }
+        FilledTonalIconButton(
+            onClick = { onLook(if (look == Look.Gallery) Look.List else Look.Gallery) },
+            shapes = IconButtonDefaults.shapes(),
+            modifier = Modifier.padding(start = 8.dp, end = 12.dp),
+        ) {
+            if (look == Look.Gallery) Sym(R.drawable.sym_view_list, description = "List")
+            else Sym(R.drawable.sym_grid_view, description = "Gallery")
         }
     }
 }
@@ -366,7 +359,7 @@ private fun Tile(cell: Cell.Tile, clock: State<Int>, selected: Boolean, onPick: 
         Column {
             Deaf(
                 Modifier.fillMaxWidth()
-                    .height(if (element.scene != null) 220.dp else if (cell.wide) 148.dp else 132.dp)
+                    .height(if (cell.wide) 148.dp else 132.dp)
                     .consumeWindowInsets(WindowInsets(1000.dp, 1000.dp, 1000.dp, 1000.dp))
                     .clip(RoundedCornerShape(corner)),
             ) { element.tile(scope) }
@@ -383,25 +376,19 @@ private fun Tile(cell: Cell.Tile, clock: State<Int>, selected: Boolean, onPick: 
 }
 
 private sealed interface Line {
-    val element: Element? get() = null
-
     class Head(val section: Section) : Line
-    class Name(override val element: Element) : Line
-    class Item(override val element: Element, val specimen: Specimen, val index: Int, val count: Int) : Line
+    class Row(val element: Element, val index: Int, val count: Int) : Line
 }
 
 private fun index(sections: List<Section>): List<Line> = buildList {
     for (section in sections) {
         add(Line.Head(section))
-        for (element in section.elements) {
-            add(Line.Name(element))
-            element.specimens.forEachIndexed { i, s -> add(Line.Item(element, s, i, element.specimens.size)) }
-        }
+        section.elements.forEachIndexed { i, e -> add(Line.Row(e, i, section.elements.size)) }
     }
 }
 
 @Composable
-private fun Index(rows: List<Line>, state: androidx.compose.foundation.lazy.LazyListState, selected: String?, specimen: String?, onPick: (Pick) -> Unit) {
+private fun Index(rows: List<Line>, state: androidx.compose.foundation.lazy.LazyListState, selected: String?, onPick: (Pick) -> Unit) {
     val scope = rememberCoroutineScope()
     val jump: (Float) -> Unit = { f -> scope.launch { state.scrollToItem((f * rows.size).toInt().coerceIn(0, rows.lastIndex)) } }
     val indicator = state.scrollIndicatorState
@@ -420,29 +407,19 @@ private fun Index(rows: List<Line>, state: androidx.compose.foundation.lazy.Lazy
             when (row) {
                 is Line.Head -> Text(
                     row.section.name,
-                    Modifier.padding(start = 8.dp, top = 20.dp),
+                    Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp),
                     style = MaterialTheme.typography.headlineSmallEmphasized,
                 )
-                is Line.Name -> Row(
-                    Modifier.padding(start = 4.dp, top = 14.dp, bottom = 8.dp),
-                    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-                ) {
-                    Surface(
-                        Modifier.size(36.dp),
-                        shape = MaterialShapes.Cookie9Sided.toShape(),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                    ) { Box(contentAlignment = Alignment.Center) { Sym(row.element.icon, Modifier.size(20.dp)) } }
-                    Text(row.element.name, style = MaterialTheme.typography.titleMediumEmphasized)
-                }
-                is Line.Item -> {
+                is Line.Row -> {
                     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
                     SegmentedListItem(
-                        selected = row.element.id == selected && row.specimen.name == specimen,
-                        onClick = { onPick(Pick(row.element, row.specimen.name, place[0]?.takeIf { it.isAttached }?.boundsInWindow())) },
+                        selected = row.element.id == selected,
+                        onClick = { onPick(Pick(row.element, from = place[0]?.takeIf { it.isAttached }?.boundsInWindow())) },
                         shapes = ListItemDefaults.segmentedShapes(row.index, row.count),
                         modifier = Modifier.onGloballyPositioned { place[0] = it },
                         colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surface),
-                    ) { Text(row.specimen.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        leadingContent = { Sym(row.element.icon) },
+                    ) { Text(row.element.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
         }
