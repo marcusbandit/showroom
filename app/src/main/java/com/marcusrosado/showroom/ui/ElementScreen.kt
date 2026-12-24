@@ -1,6 +1,14 @@
 package com.marcusrosado.showroom.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,14 +29,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -43,30 +51,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marcusrosado.showroom.Catalog
 import com.marcusrosado.showroom.Element
 import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Specimen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val StageShape = RoundedCornerShape(28.dp)
 private val PreviewHeight = 340.dp
 
 /**
- * An element's own page: every variant of it, each live in its own stage. An example that was left
- * open is closed again by a new [visit], which is null while the page is on its way out.
+ * An element's own page: its variants, each live in its own stage, and under them a list of closed
+ * extras. What was left open is closed again by a new [visit], which is null while the page is on
+ * its way out.
  */
 @Composable
 fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () -> Unit, onPick: (Element) -> Unit) {
@@ -74,11 +91,19 @@ fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () ->
     val list = rememberLazyListState()
     val glow = remember { Animatable(0f) }
     val target = element.specimens.indexOfFirst { it.name == focus }
+    // The extras that were asked for.
+    var extras by rememberSaveable { mutableStateOf(setOf<Int>()) }
     LaunchedEffect(element, focus) {
         if (target < 0) return@LaunchedEffect
+        if (element.specimens[target].let { it.extra && !it.screen }) extras = extras + target
         list.scrollToItem(target)
         behavior.state.heightOffset = behavior.state.heightOffsetLimit
         glow.snapTo(1f)
+        if (element.specimens[target].extra) {
+            // It was still closed when the list went there, and the end of the page left it low.
+            delay(300)
+            list.animateScrollToItem(target)
+        }
         glow.animateTo(0f, androidx.compose.animation.core.tween(1600, 500))
     }
 
@@ -88,6 +113,7 @@ fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () ->
     if (visit != null && visit != visited) {
         visited = visit
         opened = null
+        extras = setOfNotNull(target.takeIf { it >= 0 })
     }
     var origin by remember { mutableStateOf<Rect?>(null) }
     var pane by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -130,16 +156,24 @@ fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () ->
                 contentPadding = PaddingValues(
                     start = 16.dp, end = 16.dp, top = 8.dp, bottom = padding.calculateBottomPadding() + 24.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                val first = element.specimens.indexOfFirst { it.extra }
                 itemsIndexed(element.specimens, key = { i, _ -> i }) { i, specimen ->
-                    Stage(specimen, glow = { if (i == target) glow.value else 0f }) { at ->
+                    val glowing = { if (i == target) glow.value else 0f }
+                    val open = { at: LayoutCoordinates ->
                         origin = pane?.takeIf { it.isAttached && at.isAttached }?.localBoundingBoxOf(at, clipBounds = false)
                         opened = i
                     }
+                    if (!specimen.extra) {
+                        Stage(specimen, Modifier.padding(bottom = 20.dp), glowing, open)
+                    } else {
+                        Extra(
+                            specimen, i in extras, first = i == first, last = i == element.specimens.lastIndex, glowing,
+                            onToggle = { extras = if (i in extras) extras - i else extras + i }, onOpen = open,
+                        )
+                    }
                 }
-                item(key = "next") { Neighbours(element, onPick) }
             }
         }
         opened?.let { i ->
@@ -164,10 +198,10 @@ private fun Opened(specimen: Specimen, origin: Rect?, onClosed: () -> Unit) = Ov
 }
 
 @Composable
-private fun Stage(specimen: Specimen, glow: () -> Float, onOpen: (LayoutCoordinates) -> Unit) {
+private fun Stage(specimen: Specimen, modifier: Modifier, glow: () -> Float, onOpen: (LayoutCoordinates) -> Unit) {
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val open = { place[0]?.let(onOpen); Unit }
-    Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+    Column(modifier.widthIn(max = 720.dp).fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, bottom = if (specimen.screen) 4.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -200,12 +234,70 @@ private fun Stage(specimen: Specimen, glow: () -> Float, onOpen: (LayoutCoordina
                         Deaf(Modifier.fillMaxSize().clipToBounds().consumeWindowInsets(WindowInsets(1000.dp, 1000.dp, 1000.dp, 1000.dp)), specimen.content)
                     }
                 }
-            } else Box(
-                if (specimen.bleed) Modifier.fillMaxWidth()
-                else Modifier.fillMaxWidth().heightIn(min = 112.dp).padding(horizontal = 16.dp, vertical = 24.dp),
-                contentAlignment = Alignment.Center,
-                content = specimen.content,
-            )
+            } else Example(specimen)
+        }
+    }
+}
+
+@Composable
+private fun Example(specimen: Specimen) = Box(
+    if (specimen.bleed) Modifier.fillMaxWidth()
+    else Modifier.fillMaxWidth().heightIn(min = 112.dp).padding(horizontal = 16.dp, vertical = 24.dp),
+    contentAlignment = Alignment.Center,
+    content = specimen.content,
+)
+
+/** A closed example in the list under the stages. It opens where it is, or over the pane if it is a [Specimen.screen]. */
+@Composable
+private fun Extra(
+    specimen: Specimen, open: Boolean, first: Boolean, last: Boolean, glow: () -> Float,
+    onToggle: () -> Unit, onOpen: (LayoutCoordinates) -> Unit,
+) {
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val scope = rememberCoroutineScope()
+    val view = remember { BringIntoViewRequester() }
+    val toggle = {
+        onToggle()
+        if (!open) scope.launch {
+            // Once it has its height, or only the part that is there would come into view.
+            delay(300)
+            view.bringIntoView()
+        }
+    }
+    val motion = MaterialTheme.motionScheme
+    val colors = MaterialTheme.colorScheme
+
+    @Composable
+    fun corner(outer: Boolean) =
+        animateDpAsState(if (open || outer) 28.dp else 6.dp, motion.fastSpatialSpec(), label = "corner").value.coerceAtLeast(0.dp)
+    val top = corner(first)
+    val bottom = corner(last)
+    val shape = RoundedCornerShape(top, top, bottom, bottom)
+    val turn by animateFloatAsState(if (open) 180f else 0f, motion.fastSpatialSpec(), label = "turn")
+    val color by animateColorAsState(if (open && specimen.raised) colors.surfaceContainerHigh else colors.surface, motion.defaultEffectsSpec(), label = "color")
+    val g = glow()
+    Surface(
+        Modifier.bringIntoViewRequester(view).padding(bottom = 3.dp).widthIn(max = 720.dp).fillMaxWidth().onGloballyPositioned { place[0] = it }
+            .then(if (g > 0f) Modifier.border(3.dp, colors.primary.copy(alpha = g), shape) else Modifier),
+        shape = shape, color = color, border = colors.edge,
+    ) {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().semantics {
+                    if (!specimen.screen) if (open) collapse { toggle(); true } else expand { toggle(); true }
+                }.clickable { if (specimen.screen) place[0]?.let(onOpen) else toggle() }
+                    .heightIn(min = 56.dp).padding(start = 20.dp, end = 16.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                Text(specimen.name.wrappable(), Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall)
+                if (specimen.screen) Sym(R.drawable.sym_open_in_full, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+                else Sym(R.drawable.sym_expand_more, Modifier.graphicsLayer { rotationZ = turn }, tint = colors.onSurfaceVariant)
+            }
+            AnimatedVisibility(
+                open && !specimen.screen,
+                enter = expandVertically(motion.defaultEffectsSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                exit = shrinkVertically(motion.defaultEffectsSpec()) + fadeOut(motion.fastEffectsSpec()),
+            ) { Example(specimen) }
         }
     }
 }
@@ -215,30 +307,4 @@ private fun neighbours(element: Element): Pair<Element, Element> {
     val all = Catalog.elements(Catalog.tabOf(element))
     val i = all.indexOf(element)
     return all[(i - 1).mod(all.size)] to all[(i + 1).mod(all.size)]
-}
-
-@Composable
-private fun Neighbours(element: Element, onPick: (Element) -> Unit) {
-    val (before, after) = neighbours(element)
-    Row(
-        Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(top = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val height = ButtonDefaults.MediumContainerHeight
-        listOf(before to R.drawable.sym_arrow_back, after to R.drawable.sym_arrow_forward).forEachIndexed { side, (e, icon) ->
-            FilledTonalButton(
-                onClick = { onPick(e) },
-                shapes = ButtonDefaults.shapesFor(height),
-                modifier = Modifier.weight(1f).heightIn(min = height),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-            ) {
-                if (side == 0) Sym(icon, Modifier.size(20.dp))
-                Text(
-                    e.name, Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    textAlign = if (side == 0) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End,
-                )
-                if (side == 1) Sym(icon, Modifier.size(20.dp))
-            }
-        }
-    }
 }

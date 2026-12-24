@@ -177,7 +177,7 @@ private val TextFields = element(
             OutlinedTextField(rememberTextFieldState(Sample.places[1].name), Modifier.fillMaxWidth(), enabled = false, label = { Text(Sample.fields[3]) }, lineLimits = One)
         }
     }
-    specimen("TextFieldDefaults.tonalColors", "TextFieldDefaults.roundedShape", "OutlinedTextFieldDefaults.roundedShape", bleed = true) {
+    extra("TextFieldDefaults.tonalColors", "TextFieldDefaults.roundedShape", "OutlinedTextFieldDefaults.roundedShape", bleed = true) {
         // Tonal fields have the colour of the stage itself, so they get a lighter ground.
         Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(16.dp, 24.dp), Alignment.Center) {
             Fields {
@@ -209,7 +209,7 @@ private val TextFields = element(
             }
         }
     }
-    specimen("TextFieldLabelPosition", "TextFieldLabelPosition.Inside", "TextFieldLabelPosition.Cutout", "TextFieldLabelPosition.Above") {
+    extra("TextFieldLabelPosition", "TextFieldLabelPosition.Inside", "TextFieldLabelPosition.Cutout", "TextFieldLabelPosition.Above") {
         Fields {
             val label: @Composable TextFieldLabelScope.() -> Unit = { Text(Sample.fields[3]) }
             val wide = Modifier.fillMaxWidth()
@@ -236,7 +236,7 @@ private val TextFields = element(
             }
         }
     }
-    specimen("prefix", "suffix", "TextField") {
+    extra("prefix", "suffix", "TextField") {
         Fields {
             TextField(
                 rememberTextFieldState("example.com"), Modifier.fillMaxWidth(), label = { Text(Sample.fields[7]) }, prefix = { Text("https://") },
@@ -254,7 +254,7 @@ private val TextFields = element(
             }
         }
     }
-    specimen("supportingText", "InputTransformation.maxLength") {
+    extra("supportingText", "InputTransformation.maxLength") {
         val state = rememberTextFieldState(Sample.pangrams[0])
         Fields {
             OutlinedTextField(
@@ -272,7 +272,7 @@ private val TextFields = element(
             Checked(phone, Sample.fields[2], Sample.fieldErrors[2], KeyboardType.Text, outlined = true) { t -> t.all { it.isDigit() || it == ' ' } }
         }
     }
-    specimen("OutputTransformation", "InputTransformation") {
+    extra("OutputTransformation", "InputTransformation") {
         Fields {
             TextField(
                 rememberTextFieldState("5550142"), Modifier.fillMaxWidth(), label = { Text(Sample.fields[2]) }, lineLimits = One,
@@ -398,7 +398,7 @@ private val PasswordFields = element(
             )
         }
     }
-    specimen("TextObfuscationMode", "textObfuscationCharacter") {
+    extra("TextObfuscationMode", "textObfuscationCharacter") {
         val state = rememberTextFieldState(Secret)
         val modes = listOf(
             "Hidden" to TextObfuscationMode.Hidden, "Last typed" to TextObfuscationMode.RevealLastTyped, "Visible" to TextObfuscationMode.Visible,
@@ -635,7 +635,7 @@ private val SearchBars = element(
             ExpandedDockedSearchBar(state, field) { results(Modifier) }
         }
     }
-    specimen("ExpandedDockedSearchBarWithGap", "rememberSearchBarWithGapState") {
+    extra("ExpandedDockedSearchBarWithGap", "rememberSearchBarWithGapState") {
         val state = rememberSearchBarWithGapState()
         Searching(state) { field, results ->
             SearchBar(state, field)
@@ -649,7 +649,7 @@ private val SearchBars = element(
             ExpandedFullScreenSearchBar(state, field) { results(Modifier.imePadding()) }
         }
     }
-    specimen("ExpandedFullScreenContainedSearchBar", "rememberContainedSearchBarState", "containedColors") {
+    extra("ExpandedFullScreenContainedSearchBar", "rememberContainedSearchBarState", "containedColors") {
         val state = rememberContainedSearchBarState()
         val colors = SearchBarDefaults.containedColors(state)
         Searching(state, colors) { field, results ->

@@ -198,7 +198,7 @@ private val Badges = element(
             }
         }
     }
-    specimen("BadgeDefaults.containerColor") {
+    extra("BadgeDefaults.containerColor") {
         val c = MaterialTheme.colorScheme
         Flow(gap = 20.dp) {
             listOf(BadgeDefaults.containerColor, c.primary, c.secondary, c.tertiary).forEachIndexed { i, color ->
@@ -265,7 +265,7 @@ private val Progress = element(
             )
         }
     }
-    specimen("strokeWidth", "CircularStrokeWidth", "thickness") {
+    extra("strokeWidth", "CircularStrokeWidth", "thickness") {
         var value by remember { mutableFloatStateOf(0.65f) }
         Stack(gap = 24.dp) {
             Flow(gap = 24.dp) {
@@ -280,7 +280,7 @@ private val Progress = element(
             Dial(value) { value = it }
         }
     }
-    specimen("strokeCap", "gapSize", "drawStopIndicator") {
+    extra("strokeCap", "gapSize", "drawStopIndicator") {
         var value by remember { mutableFloatStateOf(0.65f) }
         Stack(gap = 24.dp) {
             LinearProgressIndicator({ value }, Bar.height(8.dp), strokeCap = StrokeCap.Butt, gapSize = 0.dp, drawStopIndicator = {})
@@ -355,19 +355,19 @@ private val Wavy = element(
             )
         }
     }
-    specimen("amplitude") {
+    extra("amplitude") {
         var value by remember { mutableFloatStateOf(1f) }
         WaveStage("%.1f".format(value), amplitude = value) { Dial(value) { value = it } }
     }
-    specimen("wavelength") {
+    extra("wavelength") {
         var value by remember { mutableFloatStateOf(40f) }
         WaveStage("${value.roundToInt()} dp", wavelength = value.roundToInt().dp) { Dial(value, 24f..96f) { value = it } }
     }
-    specimen("waveSpeed") {
+    extra("waveSpeed") {
         var value by remember { mutableFloatStateOf(80f) }
         WaveStage("${value.roundToInt()} dp/s", speed = value.roundToInt().dp) { Dial(value, 0f..200f) { value = it } }
     }
-    specimen("stroke", "trackStroke", "thickness") {
+    extra("stroke", "trackStroke", "thickness") {
         var value by remember { mutableFloatStateOf(8f) }
         WaveStage("${value.roundToInt()} dp", width = value.roundToInt().dp) { Dial(value, 2f..20f) { value = it } }
     }
@@ -437,7 +437,7 @@ private val Loading = element(
             Dial(value) { value = it }
         }
     }
-    specimen("polygons", "IndeterminateIndicatorPolygons") {
+    extra("polygons", "IndeterminateIndicatorPolygons") {
         val c = MaterialTheme.colorScheme
         Flow(gap = 24.dp) {
             LoadingIndicator(Modifier.size(96.dp), c.tertiary, Garden)
@@ -445,14 +445,14 @@ private val Loading = element(
             ContainedLoadingIndicator(Modifier.size(96.dp), c.secondaryContainer, c.onSecondaryContainer, polygons = Pixels)
         }
     }
-    specimen("DeterminateIndicatorPolygons", "polygons", "progress") {
+    extra("DeterminateIndicatorPolygons", "polygons", "progress") {
         var value by remember { mutableFloatStateOf(0f) }
         Stack(gap = 24.dp) {
             LoadingIndicator({ value }, Modifier.size(144.dp), MaterialTheme.colorScheme.tertiary, Sweets)
             Dial(value) { value = it }
         }
     }
-    specimen("IndicatorSize", "large") { LoadingIndicator(Modifier.size(224.dp)) }
+    extra("IndicatorSize", "large") { LoadingIndicator(Modifier.size(224.dp)) }
 }
 
 // Pull to refresh
@@ -533,7 +533,7 @@ private val PullToRefresh = element(
     screen("PullToRefreshBox", "PullToRefreshDefaults.Indicator") {
         Mailbox { pull, busy -> PullToRefreshDefaults.Indicator(pull, busy, Modifier.align(Alignment.TopCenter)) }
     }
-    screen("distanceFraction", "PullToRefreshState", "LoadingIndicator") {
+    extraScreen("distanceFraction", "PullToRefreshState", "LoadingIndicator") {
         Mailbox(push = 120.dp) { pull, busy ->
             Box(
                 Modifier.align(Alignment.TopCenter).padding(top = 12.dp).size(96.dp).graphicsLayer {
@@ -550,7 +550,7 @@ private val PullToRefresh = element(
             }
         }
     }
-    screen("PullToRefreshDefaults.IndicatorBox", "CircularWavyProgressIndicator") {
+    extraScreen("PullToRefreshDefaults.IndicatorBox", "CircularWavyProgressIndicator") {
         Mailbox { pull, busy ->
             PullToRefreshDefaults.IndicatorBox(
                 state = pull,
@@ -636,21 +636,21 @@ private val Snackbars = element(
     specimen("actionLabel", "performAction", bleed = true) {
         SnackStage { showSnackbar(notice(it).text, notice(it).action) }
     }
-    specimen("withDismissAction", bleed = true) {
+    extra("withDismissAction", bleed = true) {
         SnackStage {
             showSnackbar(notice(it).text, notice(it).action, withDismissAction = true)
         }
     }
-    specimen("message", "showSnackbar", bleed = true) {
+    extra("message", "showSnackbar", bleed = true) {
         SnackStage(128.dp) { showSnackbar(Sample.asks[it % Sample.asks.size].text, duration = SnackbarDuration.Short) }
     }
-    specimen("actionOnNewLine", bleed = true) {
+    extra("actionOnNewLine", bleed = true) {
         SnackStage(168.dp, { Snackbar(it, actionOnNewLine = true) }) {
             val ask = Sample.asks[it % Sample.asks.size]
             showSnackbar(ask.text, ask.confirm, withDismissAction = true)
         }
     }
-    specimen("SnackbarDefaults.color", "SnackbarDefaults.shape", "contentColor", bleed = true) {
+    extra("SnackbarDefaults.color", "SnackbarDefaults.shape", "contentColor", bleed = true) {
         val c = MaterialTheme.colorScheme
         SnackStage(
             snackbar = {
@@ -661,7 +661,7 @@ private val Snackbars = element(
             },
         ) { showSnackbar(notice(it).text, notice(it).action, withDismissAction = true) }
     }
-    specimen("SnackbarData", "SnackbarVisuals", bleed = true) {
+    extra("SnackbarData", "SnackbarVisuals", bleed = true) {
         SnackStage(
             snackbar = { data ->
                 Snackbar(
@@ -684,7 +684,7 @@ private val Snackbars = element(
             },
         ) { showSnackbar(Sample.people[it % Sample.people.size].name, Sample.actions[3]) }
     }
-    specimen("SnackbarDuration", "Short", "Long", "Indefinite", bleed = true) {
+    extra("SnackbarDuration", "Short", "Long", "Indefinite", bleed = true) {
         MiniScreen(232.dp) {
             val host = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
@@ -786,14 +786,14 @@ private val Tooltips = element(
             Hinted(R.drawable.sym_schedule_send, Sample.actions[9], TooltipAnchorPosition.Above, caret = false)
         }
     }
-    specimen("TooltipDefaults.caretShape", "caretSize") {
+    extra("TooltipDefaults.caretShape", "caretSize") {
         Flow {
             Hinted(R.drawable.sym_download, Sample.actions[5], TooltipAnchorPosition.Above, caret = true)
             Hinted(R.drawable.sym_edit, Sample.actions[6], TooltipAnchorPosition.Above, caret = true)
             Hinted(R.drawable.sym_print, Sample.actions[8], TooltipAnchorPosition.Above, caret = true)
         }
     }
-    specimen("TooltipAnchorPosition", "Above", "Below", "Left", "Right", "Start", "End") {
+    extra("TooltipAnchorPosition", "Above", "Below", "Left", "Right", "Start", "End") {
         Flow(Modifier.widthIn(max = 220.dp), gap = 20.dp) {
             listOf(
                 R.drawable.sym_arrow_upward to TooltipAnchorPosition.Above,
@@ -824,7 +824,7 @@ private val Tooltips = element(
             )
         }
     }
-    specimen("Label") {
+    extra("Label") {
         val state = rememberSliderState(40f, trackRange = 0f..100f)
         val touch = remember { MutableInteractionSource() }
         Slider(

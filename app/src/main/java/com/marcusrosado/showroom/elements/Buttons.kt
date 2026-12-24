@@ -85,7 +85,7 @@ private val Buttons = element(
             TextButton({}, enabled = false) { Text(Sample.actions[7]) }
         }
     }
-    specimen("ButtonDefaults.shapesFor", "ExtraSmall", "Medium", "Large", "ExtraLarge", "size") {
+    extra("ButtonDefaults.shapesFor", "ExtraSmall", "Medium", "Large", "ExtraLarge", "size") {
         Stack {
             Sizes.forEach { (_, height) ->
                 Button(
@@ -101,7 +101,7 @@ private val Buttons = element(
             }
         }
     }
-    specimen("ButtonDefaults.squareShape") {
+    extra("ButtonDefaults.squareShape") {
         Flow {
             Sizes.take(3).forEach { (_, height) ->
                 Button(
@@ -158,7 +158,7 @@ private val ToggleButtons = element(
             }
         }
     }
-    specimen("ToggleButtonSize") {
+    extra("ToggleButtonSize") {
         Stack {
             var on by remember { mutableIntStateOf(0) }
             listOf(

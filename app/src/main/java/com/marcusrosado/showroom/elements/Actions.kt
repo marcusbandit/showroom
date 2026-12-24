@@ -260,10 +260,10 @@ private val ButtonGroups = element(
         }
     }
     specimen("customItem", "Modifier.weight") { PlayerRow() }
-    specimen("Modifier.animateWidth") {
+    extra("Modifier.animateWidth") {
         Stack(Modifier.widthIn(max = 480.dp)) { Heights.forEach { SqueezeRow(it) } }
     }
-    specimen("expandedRatio") {
+    extra("expandedRatio") {
         Stack(Modifier.widthIn(max = 480.dp)) {
             listOf(0f, 0.15f, 0.5f, 1f).forEach { ratio ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -341,7 +341,7 @@ private val ConnectedGroups = element(
             }
         }
     }
-    specimen("connectedLeadingButtonShape", "connectedTrailingButtonShape") {
+    extra("connectedLeadingButtonShape", "connectedTrailingButtonShape") {
         var picked by remember { mutableIntStateOf(0) }
         ConnectedRow {
             Marks.take(2).forEachIndexed { i, mark ->
@@ -357,10 +357,10 @@ private val ConnectedGroups = element(
             }
         }
     }
-    specimen("ConnectedSpaceBetween", "size") {
+    extra("ConnectedSpaceBetween", "size") {
         Stack { Heights.forEach { ConnectedWays(it) } }
     }
-    specimen("ToggleButtonShapes", "OutlinedToggleButton", "ElevatedToggleButton") {
+    extra("ToggleButtonShapes", "OutlinedToggleButton", "ElevatedToggleButton") {
         Stack {
             repeat(2) { kind ->
                 var on by remember { mutableIntStateOf(2) }
@@ -427,7 +427,7 @@ private val Segmented = element(
             }
         }
     }
-    specimen("SegmentedButtonDefaults.Icon", "ActiveIcon") {
+    extra("SegmentedButtonDefaults.Icon", "ActiveIcon") {
         var on by remember { mutableIntStateOf(4) }
         MultiChoiceSegmentedButtonRow(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
             Marks.take(4).forEachIndexed { i, mark ->
@@ -444,7 +444,7 @@ private val Segmented = element(
             }
         }
     }
-    specimen("SegmentedButtonDefaults.colors", "itemShape") {
+    extra("SegmentedButtonDefaults.colors", "itemShape") {
         val c = MaterialTheme.colorScheme
         var picked by remember { mutableIntStateOf(2) }
         SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
@@ -550,7 +550,7 @@ private val SplitButtons = element(
     specimen("SplitButtonDefaults.TonalLeadingButton", "TonalTrailingButton") { Split(Kind.Tonal, first = 1) }
     specimen("SplitButtonDefaults.ElevatedLeadingButton", "ElevatedTrailingButton") { Split(Kind.Elevated, first = 2) }
     specimen("SplitButtonDefaults.OutlinedLeadingButton", "OutlinedTrailingButton") { Split(Kind.Outlined, first = 3) }
-    specimen("SplitButtonDefaults.leadingButtonShapesFor", "trailingButtonShapesFor", "ExtraSmall", "Medium", "Large", "ExtraLarge", bleed = true) {
+    extra("SplitButtonDefaults.leadingButtonShapesFor", "trailingButtonShapesFor", "ExtraSmall", "Medium", "Large", "ExtraLarge", bleed = true) {
         // The largest one is just as wide as a narrow page leaves room for without the usual margins.
         Stack(Modifier.padding(8.dp, 24.dp)) {
             Split(Kind.Filled, SplitButtonDefaults.ExtraSmallContainerHeight, first = 1)
@@ -678,12 +678,12 @@ private val IconButtons = element(
             OutlinedIconButton({}, IconButtonDefaults.shapes(), enabled = false) { Sym(R.drawable.sym_share, description = "Share") }
         }
     }
-    specimen("extraSmallContainerSize", "IconButtonWidthOption", "Narrow", "Uniform", "Wide") { SizeStage(IconSizes[0]) }
-    specimen("smallContainerSize", "IconButtonWidthOption") { SizeStage(IconSizes[1]) }
-    specimen("mediumContainerSize", "IconButtonWidthOption") { SizeStage(IconSizes[2]) }
-    specimen("largeContainerSize", "IconButtonWidthOption") { SizeStage(IconSizes[3]) }
-    specimen("extraLargeContainerSize", "IconButtonWidthOption") { SizeStage(IconSizes[4]) }
-    specimen("IconButtonDefaults.shapes", "IconButtonShapes") {
+    extra("extraSmallContainerSize", "IconButtonWidthOption", "Narrow", "Uniform", "Wide") { SizeStage(IconSizes[0]) }
+    extra("smallContainerSize", "IconButtonWidthOption") { SizeStage(IconSizes[1]) }
+    extra("mediumContainerSize", "IconButtonWidthOption") { SizeStage(IconSizes[2]) }
+    extra("largeContainerSize", "IconButtonWidthOption") { SizeStage(IconSizes[3]) }
+    extra("extraLargeContainerSize", "IconButtonWidthOption") { SizeStage(IconSizes[4]) }
+    extra("IconButtonDefaults.shapes", "IconButtonShapes") {
         val round = CornerSize(50)
         val tight = CornerSize(8.dp)
         val leaf = RoundedCornerShape(round, tight, round, tight)
@@ -747,7 +747,7 @@ private val IconToggles = element(
             OutlinedIconToggleButton(on, change, shapes, enabled = enabled) { Sym(if (on) mark.fill else mark.icon, description = mark.label) }
         }
     }
-    specimen("IconButtonDefaults.toggleableShapes", "IconToggleButtonShapes", "size") {
+    extra("IconButtonDefaults.toggleableShapes", "IconToggleButtonShapes", "size") {
         Stack {
             IconSizes.forEachIndexed { i, size ->
                 Flow {
@@ -797,7 +797,7 @@ private val Fabs = element(
     specimen("LargeFloatingActionButton") {
         LargeFloatingActionButton({}) { Sym(R.drawable.sym_edit, Modifier.size(FloatingActionButtonDefaults.LargeIconSize), "Edit") }
     }
-    specimen("FloatingActionButtonDefaults.containerColor", "primaryContainer", "secondaryContainer", "tertiaryContainer", "primary", "secondary", "tertiary") {
+    extra("FloatingActionButtonDefaults.containerColor", "primaryContainer", "secondaryContainer", "tertiaryContainer", "primary", "secondary", "tertiary") {
         val c = MaterialTheme.colorScheme
         Flow(gap = 16.dp) {
             listOf(c.primaryContainer, c.secondaryContainer, c.tertiaryContainer, c.primary, c.secondary, c.tertiary).forEach {
@@ -806,7 +806,7 @@ private val Fabs = element(
             FloatingActionButton({}, containerColor = c.surfaceContainerHigh, contentColor = c.primary) { Sym(R.drawable.sym_add, description = "Add") }
         }
     }
-    specimen("FloatingActionButtonDefaults.shape", "toShape") {
+    extra("FloatingActionButtonDefaults.shape", "toShape") {
         val c = MaterialTheme.colorScheme
         Flow(gap = 16.dp) {
             FloatingActionButton({}, shape = CircleShape) { Sym(R.drawable.sym_add, description = "Add") }
@@ -818,7 +818,7 @@ private val Fabs = element(
             }
         }
     }
-    specimen("FloatingActionButtonDefaults.elevation", "loweredElevation", "bottomAppBarFabElevation") {
+    extra("FloatingActionButtonDefaults.elevation", "loweredElevation", "bottomAppBarFabElevation") {
         Flow(gap = 24.dp) {
             listOf(
                 FloatingActionButtonDefaults.elevation(), FloatingActionButtonDefaults.loweredElevation(),
@@ -838,7 +838,7 @@ private val Fabs = element(
             Switch(shown, { shown = it })
         }
     }
-    screen("Modifier.animateFloatingActionButton") {
+    extraScreen("Modifier.animateFloatingActionButton") {
         val list = rememberLazyListState()
         People(list)
         MediumFloatingActionButton(
@@ -985,11 +985,11 @@ private val FabMenus = element(
         val c = MaterialTheme.colorScheme
         FabMenuScreen(0, Alignment.End, Alignment.BottomEnd, c.primaryContainer, c.primary)
     }
-    specimen("containerSizeMedium", "iconSizeMedium", "containerCornerRadiusMedium", bleed = true) {
+    extra("containerSizeMedium", "iconSizeMedium", "containerCornerRadiusMedium", bleed = true) {
         val c = MaterialTheme.colorScheme
         FabMenuScreen(1, Alignment.CenterHorizontally, Alignment.BottomCenter, c.tertiaryContainer, c.tertiary)
     }
-    specimen("containerSizeLarge", "iconSizeLarge", "containerCornerRadiusLarge", bleed = true) {
+    extra("containerSizeLarge", "iconSizeLarge", "containerCornerRadiusLarge", bleed = true) {
         val c = MaterialTheme.colorScheme
         FabMenuScreen(2, Alignment.Start, Alignment.BottomStart, c.secondaryContainer, c.secondary)
     }
@@ -1087,7 +1087,7 @@ private val Toolbars = element(
     },
 ) {
     specimen("HorizontalFloatingToolbar", bleed = true) { MiniScreen(260.dp) { Writing() } }
-    specimen("leadingContent", "trailingContent", "standardFloatingToolbarColors", "vibrantFloatingToolbarColors") {
+    extra("leadingContent", "trailingContent", "standardFloatingToolbarColors", "vibrantFloatingToolbarColors") {
         Stack {
             listOf(false, true).forEach { vibrant ->
                 var open by remember { mutableStateOf(true) }
@@ -1153,7 +1153,7 @@ private val Toolbars = element(
             ) { BarMarks(true, 4) }
         }
     }
-    screen("Modifier.floatingToolbarVerticalNestedScroll") {
+    extraScreen("Modifier.floatingToolbarVerticalNestedScroll") {
         var open by remember { mutableStateOf(true) }
         val follow = with(FloatingToolbarDefaults) {
             Modifier.floatingToolbarVerticalNestedScroll(open, onExpand = { open = true }, onCollapse = { open = false })
