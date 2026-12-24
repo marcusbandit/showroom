@@ -53,7 +53,7 @@ fun UpdatePage(offer: Offer, updates: Updates, seam: Seam?) {
     UpdateLayout(
         seam = seam,
         head = {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) {
                 Sym(R.drawable.sym_verified, Modifier.padding(bottom = 8.dp).size(48.dp), tint = MaterialTheme.colorScheme.primary)
                 Text("New version available!", style = MaterialTheme.typography.headlineLargeEmphasized)
                 Text(offer.release.version, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
@@ -103,8 +103,7 @@ fun UpdatePage(offer: Offer, updates: Updates, seam: Seam?) {
             title = { Text("Skip ${offer.release.version}?") },
             text = {
                 Text(
-                    "Updates often contain bug fixes and security improvements. You won\u2019t be reminded about this version " +
-                        "again, but you\u2019ll still be notified when a newer one is released.",
+                    "You won\u2019t be reminded about this version again, but you\u2019ll still be notified when a newer one is released.",
                 )
             },
             dismissButton = { TextButton({ skipping = false }, ButtonDefaults.shapes()) { Text("Cancel") } },

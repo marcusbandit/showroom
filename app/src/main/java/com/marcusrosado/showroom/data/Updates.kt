@@ -11,6 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -46,7 +48,7 @@ data class Release(val version: String, val notes: String, val page: String, val
 
 /** Whether version [candidate] comes after [current]. Reads names such as v1.2.0. */
 fun isNewer(candidate: String, current: String): Boolean {
-    fun parts(s: String) = s.filter { it.isDigit() || it == '.' }.split('.').map { it.toIntOrNull() ?: 0 }
+    fun parts(s: String) = Regex("""\d+(\.\d+)*""").find(s)?.value.orEmpty().split('.').map { it.toIntOrNull() ?: 0 }
     val a = parts(candidate)
     val b = parts(current)
     for (i in 0 until maxOf(a.size, b.size)) {
@@ -73,6 +75,9 @@ class Updates(private val context: Context) {
     private var download: Job? = null
     private var lastLook: Long? = null
 
+    /** The version [file] holds, once all of it is there. */
+    private var ready: String? = null
+
     val version: String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 
     private val _offer = MutableStateFlow<Offer?>(null)
@@ -91,39 +96,45 @@ class Updates(private val context: Context) {
     suspend fun keepLooking() {
         while (true) {
             lastLook?.let { delay(it + 1.days.inWholeMilliseconds - SystemClock.elapsedRealtime()) }
-            lastLook = SystemClock.elapsedRealtime()
             try {
-                val release = latest() ?: continue
-                if (isNewer(release.version, version) && release.version != memory.getString(Skipped, null)) show(release)
+                val release = latest()
+                lastLook = SystemClock.elapsedRealtime()
+                if (release != null && isNewer(release.version, version) && release.version != memory.getString(Skipped, null)) show(release)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Nobody asked, so nobody is told.
+                // Nobody asked, so nobody is told. Coming back to the app tries again at once.
+                delay(15.minutes)
             }
         }
     }
 
     private fun show(release: Release) {
         // A page that is already open keeps its download.
-        _offer.update { if (it?.release?.version == release.version) it else Offer(release) }
+        if (_offer.value?.release?.version == release.version) return
+        download?.cancel()
+        _offer.value = if (ready == release.version && file.exists()) Offer(release, Stage.Downloaded, 100) else Offer(release)
     }
 
     fun download() {
         val release = _offer.value?.release ?: return
         val before = download
         if (before?.isActive == true) return
+        ready = null
         _offer.value = Offer(release, Stage.Downloading)
         download = scope.launch(Dispatchers.IO) {
             // One that was called off may still be letting go of the file.
             before?.join()
+            fun tell(change: (Offer) -> Offer) = _offer.update { if (isActive && it?.release == release) change(it) else it }
             try {
-                fetch(release.apk) { percent -> _offer.update { it?.copy(percent = percent) } }
-                _offer.update { it?.copy(stage = Stage.Downloaded, percent = 100) }
+                fetch(release.apk) { percent -> tell { it.copy(percent = percent) } }
+                ready = release.version
+                tell { it.copy(stage = Stage.Downloaded, percent = 100) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 file.delete()
-                _offer.update { it?.copy(stage = Stage.Failed) }
+                tell { it.copy(stage = Stage.Failed) }
             }
         }
     }

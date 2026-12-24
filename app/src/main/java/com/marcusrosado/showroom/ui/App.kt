@@ -226,6 +226,8 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
     if (coloring) ColorSheet(colors, plan.seam, onDismiss = { coloring = false })
     if (about) About(updates, plan.seam, onDismiss = { about = false })
 
+    // A sheet has a window of its own, over the page an update opens.
+    LaunchedEffect(offer?.release) { if (offer != null) { coloring = false; about = false } }
     // Skipping empties the offer at once, and the page still has to draw itself on its way out.
     var last by remember { mutableStateOf(offer) }
     if (offer != null) last = offer
