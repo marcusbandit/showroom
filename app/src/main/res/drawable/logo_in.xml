@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 820 ms in all, which themes.xml has to repeat for the splash screen. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/logo">
+    <target android:name="cookie">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="420" android:interpolator="@interpolator/settle" android:startOffset="0">
+                <propertyValuesHolder android:propertyName="rotation" android:valueFrom="-80" android:valueTo="0" android:valueType="floatType" />
+                <propertyValuesHolder android:propertyName="scaleX" android:valueFrom="0.4" android:valueTo="1" android:valueType="floatType" />
+                <propertyValuesHolder android:propertyName="scaleY" android:valueFrom="0.4" android:valueTo="1" android:valueType="floatType" />
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="top">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="400" android:interpolator="@interpolator/settle" android:startOffset="90">
+                <propertyValuesHolder android:propertyName="translateX" android:valueFrom="-56" android:valueTo="0" android:valueType="floatType" />
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="bottom">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="400" android:interpolator="@interpolator/settle" android:startOffset="150">
+                <propertyValuesHolder android:propertyName="translateX" android:valueFrom="56" android:valueTo="0" android:valueType="floatType" />
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="burst">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="440" android:interpolator="@interpolator/pop" android:startOffset="330">
+                <propertyValuesHolder android:propertyName="rotation" android:valueFrom="-200" android:valueTo="0" android:valueType="floatType" />
+                <propertyValuesHolder android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
+                <propertyValuesHolder android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="flower">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="400" android:interpolator="@interpolator/pop" android:startOffset="420">
+                <propertyValuesHolder android:propertyName="rotation" android:valueFrom="100" android:valueTo="0" android:valueType="floatType" />
+                <propertyValuesHolder android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
+                <propertyValuesHolder android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" />
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+</animated-vector>

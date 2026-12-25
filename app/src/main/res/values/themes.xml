@@ -3,6 +3,9 @@
     <style name="Theme.Showroom" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
-        <item name="android:windowSplashScreenBackground">@android:color/system_accent1_100</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_back</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo_in</item>
+        <item name="android:windowSplashScreenAnimationDuration">820</item>
+        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
     </style>
 </resources>

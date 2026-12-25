@@ -13,8 +13,8 @@ android {
         applicationId = "com.marcusrosado.showroom"
         minSdk = 33
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.5.0"
+        versionCode = 8
+        versionName = "1.6.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
@@ -42,6 +42,7 @@ android {
                 "androidx.compose.foundation.layout.ExperimentalLayoutApi",
                 "androidx.compose.animation.ExperimentalAnimationApi",
                 "androidx.compose.animation.ExperimentalSharedTransitionApi",
+                "androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi",
                 "androidx.compose.ui.text.ExperimentalTextApi",
                 "androidx.compose.ui.ExperimentalComposeUiApi",
                 "kotlinx.coroutines.ExperimentalCoroutinesApi",
