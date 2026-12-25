@@ -411,14 +411,14 @@ private val ShapeLibrary = element(
             Every.forEachIndexed { i, shape -> LiveShape(shape, i, 68.dp, ink(i), named = true) }
         }
     }
-    specimen("Cookies", "Cookie4Sided", "Cookie6Sided", "Cookie7Sided", "Cookie9Sided", "Cookie12Sided") {
+    extra("Cookies", "Cookie4Sided", "Cookie6Sided", "Cookie7Sided", "Cookie9Sided", "Cookie12Sided") {
         Family(Cookies, Habit.Gear)
     }
-    specimen("Clovers", "Clover4Leaf", "Clover8Leaf", "Flower", "Puffy", "PuffyDiamond") { Family(Clovers, Habit.Sway) }
-    specimen("Bursts", "Sunny", "VerySunny", "Burst", "SoftBurst", "Boom", "SoftBoom") { Family(Bursts, Habit.Pulse) }
-    specimen("Round", "Circle", "Oval", "Pill", "SemiCircle", "Square", "Slanted", "Arch", "Fan") { Family(Round, Habit.Sway) }
-    specimen("Angular", "Triangle", "Diamond", "Pentagon", "Gem", "Arrow", "ClamShell") { Family(Angular, Habit.Sway) }
-    specimen("Other", "Heart", "Ghostish", "Bun", "PixelCircle", "PixelTriangle") { Family(Other, Habit.Hop) }
+    extra("Clovers", "Clover4Leaf", "Clover8Leaf", "Flower", "Puffy", "PuffyDiamond") { Family(Clovers, Habit.Sway) }
+    extra("Bursts", "Sunny", "VerySunny", "Burst", "SoftBurst", "Boom", "SoftBoom") { Family(Bursts, Habit.Pulse) }
+    extra("Round", "Circle", "Oval", "Pill", "SemiCircle", "Square", "Slanted", "Arch", "Fan") { Family(Round, Habit.Sway) }
+    extra("Angular", "Triangle", "Diamond", "Pentagon", "Gem", "Arrow", "ClamShell") { Family(Angular, Habit.Sway) }
+    extra("Other", "Heart", "Ghostish", "Bun", "PixelCircle", "PixelTriangle") { Family(Other, Habit.Hop) }
 }
 
 @Composable
@@ -488,7 +488,7 @@ private val ShapeMasks = element(
     specimen("MaterialShapes") {
         Flow(gap = 12.dp) { repeat(12) { i -> MaskedPhoto(i + 1, i, Modifier.size(88.dp)) } }
     }
-    specimen("rememberInfiniteTransition") {
+    extra("rememberInfiniteTransition") {
         val round = rememberRound(14_000)
         Flow(gap = 16.dp) {
             listOf(0 to 1f, 4 to -1f, 6 to 2f).forEachIndexed { i, (shape, way) ->
@@ -513,7 +513,7 @@ private val ShapeMasks = element(
             ) { Box(contentAlignment = Alignment.Center) { Text("5", style = MaterialTheme.typography.headlineLargeEmphasized) } }
         }
     }
-    specimen("startAngle") {
+    extra("startAngle") {
         var angle by remember { mutableFloatStateOf(1f) }
         Stack(gap = 20.dp) {
             Flow(gap = 16.dp) {
@@ -562,12 +562,14 @@ private fun CornerBlock(corner: Corner, color: Color) {
         if (pressed) (if (rest > 24.dp) 4.dp else 44.dp) else rest,
         MaterialTheme.motionScheme.fastSpatialSpec(), label = "corner",
     )
+    // Comes at once and leaves slowly, so a tap is enough to read it.
+    val value by animateFloatAsState(if (pressed) 1f else 0f, if (pressed) tween(80) else tween(500, 900), label = "value")
     Column(Modifier.width(134.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         Box(
             Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(radius.coerceAtLeast(0.dp)))
                 .background(color).clickable(touch, ripple()) {},
             Alignment.Center,
-        ) { Tag(corner.value, color = contentColorFor(color)) }
+        ) { Tag(corner.value, Modifier.graphicsLayer { alpha = value }, contentColorFor(color)) }
         Tag(corner.name)
     }
 }
@@ -648,7 +650,7 @@ private val CornerScale = element(
             UnevenBlock(listOf(40.dp, 8.dp, 40.dp, 40.dp), ink(1)) { PersonPhoto(6, Modifier.fillMaxSize(), zoom = 0.3f) }
         }
     }
-    specimen("CutCornerShape") {
+    extra("CutCornerShape") {
         Flow {
             UnevenBlock(listOf(24.dp, 24.dp, 24.dp, 24.dp), ink(2), cut = true)
             UnevenBlock(listOf(40.dp, 0.dp, 40.dp, 0.dp), ink(0), cut = true)
@@ -812,8 +814,8 @@ private val ShapeMorph = element(
     },
 ) {
     specimen("Morph", "Morph.toPath", bleed = true) { MorphBench() }
-    specimen("startAngle", "PathMeasure") { StartAngle() }
-    specimen("Morph.forEachCubic", "Cubic") { Cubics() }
+    extra("startAngle", "PathMeasure") { StartAngle() }
+    extra("Morph.forEachCubic", "Cubic") { Cubics() }
 }
 
 /** Walks through [shapes] for ever, one about every 650 ms at a [pace] of 1. */

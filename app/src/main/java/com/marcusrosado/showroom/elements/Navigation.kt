@@ -562,7 +562,7 @@ private val TopBars = element(
             }
         }
     }
-    screen("MediumTopAppBar", "exitUntilCollapsedScrollBehavior", ownBar = true) {
+    extraScreen("MediumTopAppBar", "exitUntilCollapsedScrollBehavior", ownBar = true) {
         val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         UnderBar(behavior, {
             MediumTopAppBar(
@@ -582,7 +582,7 @@ private val TopBars = element(
             }
         }
     }
-    screen("LargeTopAppBar", "exitUntilCollapsedScrollBehavior", ownBar = true) {
+    extraScreen("LargeTopAppBar", "exitUntilCollapsedScrollBehavior", ownBar = true) {
         val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         UnderBar(behavior, {
             LargeTopAppBar(
@@ -637,7 +637,7 @@ private val TopBars = element(
             }
         }
     }
-    screen("TwoRowsTopAppBar", ownBar = true) {
+    extraScreen("TwoRowsTopAppBar", ownBar = true) {
         val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         UnderBar(behavior, {
             TwoRowsTopAppBar(
@@ -774,7 +774,7 @@ private val BottomBars = element(
             }
         }
     }
-    specimen("BottomAppBarDefaults.FlexibleHorizontalArrangement", "FlexibleFixedHorizontalArrangement", "FlexibleBottomAppBar", bleed = true) {
+    extra("BottomAppBarDefaults.FlexibleHorizontalArrangement", "FlexibleFixedHorizontalArrangement", "FlexibleBottomAppBar", bleed = true) {
         var way by remember { mutableIntStateOf(0) }
         val ways = listOf(
             "Between" to BottomAppBarDefaults.FlexibleHorizontalArrangement, "Around" to Arrangement.SpaceAround,
@@ -871,7 +871,7 @@ private val BarRows = element(
             }
         }
     }
-    specimen("maxItemCount", "AppBarRow") {
+    extra("maxItemCount", "AppBarRow") {
         val styles = rememberStyles()
         var most by remember { mutableIntStateOf(1) }
         Stack {
@@ -882,7 +882,7 @@ private val BarRows = element(
             Choices(listOf("2", "3", "4", "5"), most) { most = it }
         }
     }
-    specimen("AppBarOverflowIndicator", "AppBarMenuState", "AppBarRow") {
+    extra("AppBarOverflowIndicator", "AppBarMenuState", "AppBarRow") {
         val styles = rememberStyles()
         Stack {
             Styled(styles)
@@ -1049,7 +1049,7 @@ private val Tabs = element(
             }
         }
     }
-    specimen("SecondaryScrollableTabRow", bleed = true) {
+    extra("SecondaryScrollableTabRow", bleed = true) {
         var at by remember { mutableIntStateOf(1) }
         Column {
             SecondaryScrollableTabRow(at, edgePadding = 12.dp) {
@@ -1065,7 +1065,7 @@ private val Tabs = element(
             }
         }
     }
-    specimen("tabIndicatorOffset", "TabRowDefaults.PrimaryIndicator", "PrimaryTabRow") {
+    extra("tabIndicatorOffset", "TabRowDefaults.PrimaryIndicator", "PrimaryTabRow") {
         var at by remember { mutableIntStateOf(0) }
         val c = MaterialTheme.colorScheme
         Stack {
@@ -1143,7 +1143,7 @@ private val NavBars = element(
             }) { inner -> Turn(at, Modifier.padding(inner)) { ChatsPage(it) } }
         }
     }
-    specimen("ShortNavigationBarItemDefaults.colors", "ShortNavigationBar", bleed = true) {
+    extra("ShortNavigationBarItemDefaults.colors", "ShortNavigationBar", bleed = true) {
         var at by remember { mutableIntStateOf(1) }
         val c = MaterialTheme.colorScheme
         Column {
@@ -1164,7 +1164,7 @@ private val NavBars = element(
             }
         }
     }
-    specimen("NavigationBar", "NavigationBarItem", "alwaysShowLabel", bleed = true) {
+    extra("NavigationBar", "NavigationBarItem", "alwaysShowLabel", bleed = true) {
         var at by remember { mutableIntStateOf(1) }
         var some by remember { mutableIntStateOf(0) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1264,7 +1264,7 @@ private val Rails = element(
             PhotosPage(at, Modifier.weight(1f), added, scroll = true)
         }
     }
-    screen("hideOnCollapse", "ModalWideNavigationRail", ownBar = true) {
+    extraScreen("hideOnCollapse", "ModalWideNavigationRail", ownBar = true) {
         var at by remember { mutableIntStateOf(0) }
         val state = rememberWideNavigationRailState()
         val scope = rememberCoroutineScope()
@@ -1279,7 +1279,7 @@ private val Rails = element(
             TopAppBar({ Line(MailSpots[at].label) }, navigationIcon = { Row { BackButton(); MenuButton { scope.launch { state.expand() } } } })
         }) { inner -> MailPage(at, Modifier.padding(inner), scroll = true) }
     }
-    specimen("NavigationRail", "NavigationRailItem", bleed = true) {
+    extra("NavigationRail", "NavigationRailItem", bleed = true) {
         MiniScreen(440.dp) {
             var at by remember { mutableIntStateOf(1) }
             Row {
@@ -1374,7 +1374,7 @@ private val Drawers = element(
             }) { MailPage(at) }
         }
     }
-    specimen("NavigationDrawerItemDefaults.colors", "NavigationDrawerItem") {
+    extra("NavigationDrawerItemDefaults.colors", "NavigationDrawerItem") {
         var at by remember { mutableIntStateOf(0) }
         val c = MaterialTheme.colorScheme
         Column(Modifier.widthIn(max = 320.dp), Arrangement.spacedBy(4.dp)) {
@@ -1572,7 +1572,7 @@ private val Panes = element(
             paneExpansionState = rememberPaneExpansionState(anchors = Stops, initialAnchoredIndex = 1),
         )
     }
-    screen("ThreePaneScaffoldValue", "AnimatedPane", "PaneAdaptedValue") {
+    extraScreen("ThreePaneScaffoldValue", "AnimatedPane", "PaneAdaptedValue") {
         var at by remember { mutableIntStateOf(4) }
         var view by remember { mutableIntStateOf(1) }
         var entered by remember { mutableStateOf(false) }
@@ -1632,7 +1632,7 @@ private val Panes = element(
             Choices(SuiteTypes.map { it.first }, type, perRow = 4) { type = it }
         }
     }
-    specimen("NavigationSuiteScaffoldState", "NavigationSuiteScaffold", bleed = true) {
+    extra("NavigationSuiteScaffoldState", "NavigationSuiteScaffold", bleed = true) {
         MiniScreen(440.dp) {
             var at by remember { mutableIntStateOf(3) }
             val state = rememberNavigationSuiteScaffoldState()

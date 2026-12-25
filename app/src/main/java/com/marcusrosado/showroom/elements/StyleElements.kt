@@ -1,6 +1,11 @@
 package com.marcusrosado.showroom.elements
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -12,6 +17,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -198,10 +204,15 @@ private fun Palette.color(tone: Int) = Color(palette.tone(tone))
 @Composable
 private fun ToneStrip(palette: Palette) {
     var open by remember { mutableIntStateOf(4) }
-    Column(Modifier.widthIn(max = 620.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    var touched by remember { mutableStateOf(false) }
+    Column(Modifier.widthIn(max = 620.dp).fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().height(96.dp).pointerInput(Unit) {
-                fingerAcross { at -> if (at != null) open = (at.x / size.width * Tones.size).toInt().coerceIn(0, Tones.lastIndex) }
+                fingerAcross { at ->
+                    if (at == null) return@fingerAcross
+                    touched = true
+                    open = (at.x / size.width * Tones.size).toInt().coerceIn(0, Tones.lastIndex)
+                }
             },
             Arrangement.spacedBy(3.dp),
         ) {
@@ -220,10 +231,12 @@ private fun ToneStrip(palette: Palette) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
-            Tag(palette.color(Tones[open]).hex(), Modifier.weight(1f))
-            Tag("Hue ${palette.palette.hue.roundToInt()}")
-            Tag("Chroma ${palette.palette.chroma.roundToInt()}")
+        AnimatedVisibility(touched) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(16.dp)) {
+                Tag(palette.color(Tones[open]).hex(), Modifier.weight(1f))
+                Tag("Hue ${palette.palette.hue.roundToInt()}")
+                Tag("Chroma ${palette.palette.chroma.roundToInt()}")
+            }
         }
     }
 }
@@ -330,7 +343,6 @@ private val TypeScale = element(
                 "Aa", Modifier.graphicsLayer { scaleX = scale.value * 1.45f; scaleY = scale.value * 1.45f },
                 color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.displayLarge,
             )
-            Tag("$size", Modifier.align(Alignment.TopEnd).padding(14.dp))
         }
     },
 ) {
@@ -340,11 +352,14 @@ private val TypeScale = element(
             val type = MaterialTheme.typography
             Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp)) {
                 group.forEach { s ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    var asked by remember { mutableStateOf(false) }
+                    Column(Modifier.fillMaxWidth().quietClick { asked = !asked }, Arrangement.spacedBy(4.dp)) {
                         Text(example(g), style = s.pick(type))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Tag(s.name, color = MaterialTheme.colorScheme.primary)
-                            Tag(s.pick(type).numbers())
+                            AnimatedVisibility(asked, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                                Tag(s.pick(type).numbers())
+                            }
                         }
                     }
                 }
@@ -375,7 +390,11 @@ private val EmphasizedType = element(
                 group.forEach { s ->
                     var swapped by remember { mutableStateOf(false) }
                     val words = if (g == 3) Sample.mails[2].snippet else example(g)
-                    Column(Modifier.fillMaxWidth().quietClick { swapped = !swapped }, Arrangement.spacedBy(2.dp)) {
+                    var asked by remember { mutableStateOf(false) }
+                    Column(
+                        Modifier.fillMaxWidth().combinedClickable(null, null, onLongClick = { asked = !asked }) { swapped = !swapped },
+                        Arrangement.spacedBy(2.dp),
+                    ) {
                         listOf(swapped, !swapped).forEach { strong ->
                             val style = if (strong) s.strong(type) else s.pick(type)
                             val color by animateColorAsState(
@@ -385,7 +404,9 @@ private val EmphasizedType = element(
                             Text(words, color = color, style = style)
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Tag(if (strong) "${s.name}Emphasized" else s.name)
-                                Tag("${style.fontWeight?.weight ?: 400}")
+                                AnimatedVisibility(asked, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                                    Tag("${style.fontWeight?.weight ?: 400}")
+                                }
                             }
                         }
                     }
@@ -547,7 +568,7 @@ private val FlexibleType = element(
             TouchWord(Sample.tabs[2], size)
         }
     }
-    specimen("FontVariation.Setting", "wght", "wdth", "ROND", "slnt", "opsz") { AxisRows() }
+    extra("FontVariation.Setting", "wght", "wdth", "ROND", "slnt", "opsz") { AxisRows() }
 }
 
 val TypeElements = listOf(TypeScale, EmphasizedType, FlexibleType)
@@ -625,7 +646,7 @@ private val Elevation = element(
     specimen("graphicsLayer", "collectIsPressedAsState") {
         Flow(gap = 20.dp) { repeat(3) { i -> LiftingPhoto(i + 1, Modifier.size(124.dp, 156.dp)) } }
     }
-    specimen("CardDefaults.elevatedCardElevation", "ElevatedCard") {
+    extra("CardDefaults.elevatedCardElevation", "ElevatedCard") {
         ElevatedCard(
             {}, Modifier.widthIn(max = 360.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp),
             elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp, pressedElevation = 14.dp),
@@ -721,7 +742,7 @@ private val Icons = element(
             }
         }
     }
-    specimen("Outlined", "Filled") {
+    extra("Outlined", "Filled") {
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             listOf(R.drawable.sym_rocket_launch to "0", R.drawable.sym_rocket_launch_fill to "1").forEach { (icon, fill) ->
                 Stack(gap = 8.dp) {
@@ -731,7 +752,7 @@ private val Icons = element(
             }
         }
     }
-    specimen("Modifier.size", "smallIconSize", "mediumIconSize", "largeIconSize") {
+    extra("Modifier.size", "smallIconSize", "mediumIconSize", "largeIconSize") {
         Row(Modifier.widthIn(max = 300.dp).fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
             listOf(20, 24, 32, 40, 64).forEach { dp ->
                 Stack(gap = 8.dp) {

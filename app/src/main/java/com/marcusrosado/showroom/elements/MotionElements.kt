@@ -555,7 +555,7 @@ private val EasingElement = element(
     },
 ) {
     specimen("tween", "Easing", "FastOutSlowInEasing", "EaseOutBounce", "EaseOutElastic") { EasingRace() }
-    specimen(
+    extra(
         "Easing", "LinearEasing", "LinearOutSlowInEasing", "FastOutLinearInEasing", "EaseInOut", "EaseInBack", "EaseInOutCubic",
         "EaseInExpo", "EaseInCirc",
     ) { CurveCards() }
@@ -843,7 +843,7 @@ private val DragAndFling = element(
 ) {
     specimen("detectHorizontalDragGestures", "swipe", bleed = true) { CardStack() }
     specimen("rememberSplineBasedDecay", "VelocityTracker", "detectDragGestures", bleed = true) { ThrownCard() }
-    specimen("animateDecay", "exponentialDecay", "updateBounds", bleed = true) { FlungShape() }
+    extra("animateDecay", "exponentialDecay", "updateBounds", bleed = true) { FlungShape() }
     specimen("anchoredDraggable", "AnchoredDraggableState", "DraggableAnchors") { AnchoredCard() }
 }
 
@@ -913,7 +913,7 @@ private val Overscroll = element(
             PersonPhoto(i + 3, Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(28.dp)), contentDescription = name(i + 3))
         }
     }
-    specimen("LazyRow", bleed = true) {
+    extra("LazyRow", bleed = true) {
         LazyRow(
             Modifier.fillMaxWidth().padding(vertical = 20.dp), contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1384,8 +1384,8 @@ private val Visibility = element(
         "AnimatedVisibility", "fadeIn", "fadeOut", "scaleIn", "scaleOut", "slideIn", "slideOut", "expandIn", "shrinkOut",
         "expandHorizontally", "shrinkHorizontally", "expandVertically", "shrinkVertically", "unveilIn", "veilOut",
     ) { PairGrid(pairs()) }
-    specimen("EnterTransition.plus", "ExitTransition") { PairGrid(combined()) }
-    specimen("animateEnterExit") {
+    extra("EnterTransition.plus", "ExitTransition") { PairGrid(combined()) }
+    extra("animateEnterExit") {
         var show by remember { mutableStateOf(true) }
         val m = MaterialTheme.motionScheme
         Stack(gap = 20.dp) {
@@ -1822,7 +1822,7 @@ private val RippleElement = element(
             Pool(CircleShape, Color.Transparent, ripple(bounded = false, radius = 36.dp), false) { Sym(R.drawable.sym_star, Modifier.size(40.dp), "Star", c.tertiary) }
         }
     }
-    specimen("ripple(color)", "ColorProducer") {
+    extra("ripple(color)", "ColorProducer") {
         val c = MaterialTheme.colorScheme
         Flow {
             listOf(c.primary, c.tertiary, c.error, c.secondary).forEach { color ->
@@ -1830,7 +1830,7 @@ private val RippleElement = element(
             }
         }
     }
-    specimen("toShape", "MaterialShapes") {
+    extra("toShape", "MaterialShapes") {
         val c = MaterialTheme.colorScheme
         Flow(gap = 16.dp) {
             listOf(
@@ -1841,7 +1841,7 @@ private val RippleElement = element(
             }
         }
     }
-    specimen("LocalRippleConfiguration", "RippleConfiguration") {
+    extra("LocalRippleConfiguration", "RippleConfiguration") {
         val c = MaterialTheme.colorScheme
         Flow {
             listOf(RippleConfiguration(c.tertiary), null).forEach { config ->
@@ -2177,7 +2177,7 @@ private val PagerElement = element(
             Box(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp)) { MorphDots(state, vertical = true) }
         }
     }
-    specimen("PageSize.Fixed", "PageSize.Fill", bleed = true) {
+    extra("PageSize.Fixed", "PageSize.Fill", bleed = true) {
         val state = rememberPagerState { 12 }
         HorizontalPager(
             state, Modifier.fillMaxWidth().padding(vertical = 20.dp), PaddingValues(horizontal = 16.dp), PageSize.Fixed(132.dp), pageSpacing = 8.dp,

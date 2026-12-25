@@ -27,6 +27,8 @@ class Specimen(
     val screen: Boolean = false,
     /** A [screen] that brings its own app bar, with a `BackButton` in it. */
     val ownBar: Boolean = false,
+    /** A setting or a rarer form. The page keeps it closed under the others until it is tapped. */
+    val extra: Boolean = false,
     val content: @Composable BoxScope.() -> Unit,
 )
 
@@ -49,8 +51,10 @@ class Element(
     /** Words people search for that are not in any name, such as "fab". */
     val keywords: String,
     val tile: @Composable TileScope.() -> Unit,
-    val specimens: List<Specimen>,
+    specimens: List<Specimen>,
 ) {
+    /** What the page shows, then the extras it keeps closed. */
+    val specimens = specimens.sortedBy { it.extra }
     val id: String = name.lowercase().replace(' ', '-')
 }
 
@@ -80,6 +84,27 @@ class Specimens {
         content: @Composable BoxScope.() -> Unit,
     ) {
         all += Specimen(name, bleed = true, raised = false, also = also.toList(), screen = true, ownBar = ownBar, content = content)
+    }
+
+    /** A [specimen] that waits closed until someone wants it: sizes, colour overrides, disabled states. */
+    fun extra(
+        name: String,
+        vararg also: String,
+        bleed: Boolean = false,
+        raised: Boolean = false,
+        content: @Composable BoxScope.() -> Unit,
+    ) {
+        all += Specimen(name, bleed, raised, also.toList(), extra = true, content = content)
+    }
+
+    /** A [screen] the page only names. A tap opens it over the whole pane. */
+    fun extraScreen(
+        name: String,
+        vararg also: String,
+        ownBar: Boolean = false,
+        content: @Composable BoxScope.() -> Unit,
+    ) {
+        all += Specimen(name, bleed = true, raised = false, also = also.toList(), screen = true, ownBar = ownBar, extra = true, content = content)
     }
 }
 

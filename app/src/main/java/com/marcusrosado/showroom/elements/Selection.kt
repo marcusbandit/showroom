@@ -199,7 +199,7 @@ private val Checkboxes = element(
             }
         }
     }
-    specimen("CheckboxDefaults.colors") {
+    extra("CheckboxDefaults.colors") {
         val c = MaterialTheme.colorScheme
         Flow(gap = 20.dp) {
             listOf(c.error to c.onError, c.tertiary to c.onTertiary, c.secondary to c.onSecondary).forEach { (box, mark) ->
@@ -213,7 +213,7 @@ private val Checkboxes = element(
             }
         }
     }
-    specimen("CheckboxDefaults.StrokeWidth", "checkmarkStroke", "outlineStroke") {
+    extra("CheckboxDefaults.StrokeWidth", "checkmarkStroke", "outlineStroke") {
         Flow(gap = 20.dp) {
             listOf(1.dp, CheckboxDefaults.StrokeWidth, 3.dp, 4.dp).forEachIndexed { i, width ->
                 val stroke = with(LocalDensity.current) { remember(this, width) { Stroke(width.toPx(), cap = StrokeCap.Round) } }
@@ -225,7 +225,7 @@ private val Checkboxes = element(
             }
         }
     }
-    specimen("enabled", "disabled Checkbox") {
+    extra("enabled", "disabled Checkbox") {
         Flow {
             Checkbox(true, {}, enabled = false)
             Checkbox(false, {}, enabled = false)
@@ -257,7 +257,7 @@ private val RadioButtons = element(
             }
         }
     }
-    specimen("RadioButtonDefaults.colors") {
+    extra("RadioButtonDefaults.colors") {
         val c = MaterialTheme.colorScheme
         Flow(gap = 20.dp) {
             listOf(c.error, c.tertiary, c.onSurface).forEach { color ->
@@ -270,7 +270,7 @@ private val RadioButtons = element(
             }
         }
     }
-    specimen("enabled", "disabled RadioButton") {
+    extra("enabled", "disabled RadioButton") {
         Flow {
             RadioButton(true, {}, enabled = false)
             RadioButton(false, {}, enabled = false)
@@ -328,7 +328,7 @@ private val Switches = element(
             }
         }
     }
-    specimen("SwitchDefaults.colors") {
+    extra("SwitchDefaults.colors") {
         val c = MaterialTheme.colorScheme
         Flow(gap = 24.dp) {
             listOf(
@@ -345,7 +345,7 @@ private val Switches = element(
             }
         }
     }
-    specimen("enabled", "disabled Switch") {
+    extra("enabled", "disabled Switch") {
         Flow(gap = 24.dp) {
             Switch(true, {}, enabled = false)
             Switch(false, {}, enabled = false)
@@ -405,7 +405,7 @@ private val Chips = element(
             AssistChip({}, { Text(Sample.actions[3]) }, enabled = false)
         }
     }
-    specimen("ElevatedAssistChip") {
+    extra("ElevatedAssistChip") {
         Flow(gap = 8.dp) {
             repeat(3) { i ->
                 var done by remember { mutableStateOf(false) }
@@ -427,7 +427,7 @@ private val Chips = element(
             FilterChip(true, {}, { Text(Sample.filters[7]) }, FilterChipDefaults.shapes(), enabled = false)
         }
     }
-    specimen("FilterChipDefaults.filterChipColors", "FilterChip") {
+    extra("FilterChipDefaults.filterChipColors", "FilterChip") {
         Flow(gap = 8.dp) {
             repeat(3) { i ->
                 var on by remember { mutableStateOf(i == 0) }
@@ -443,7 +443,7 @@ private val Chips = element(
             }
         }
     }
-    specimen("ElevatedFilterChip") {
+    extra("ElevatedFilterChip") {
         Flow(gap = 8.dp) {
             FilterIcons.take(3).forEachIndexed { i, icon ->
                 var on by remember { mutableStateOf(i == 2) }
@@ -461,7 +461,7 @@ private val Chips = element(
             SuggestionChip({}, { Text(Sample.quickReplies[4]) }, enabled = false)
         }
     }
-    specimen("ElevatedSuggestionChip") {
+    extra("ElevatedSuggestionChip") {
         Flow(gap = 8.dp) {
             Sample.interests.take(4).forEach { SentChip(it, elevated = true) }
             ElevatedSuggestionChip({}, { Text(Sample.interests[5]) }, enabled = false)
@@ -633,7 +633,7 @@ private val Sliders = element(
             Slider(rememberSliderState(0.6f), {}, enabled = false)
         }
     }
-    specimen("SliderDefaults.Track", "trackCornerSize", "XS", "XL") {
+    extra("SliderDefaults.Track", "trackCornerSize", "XS", "XL") {
         Stack(ColumnWidth, gap = 12.dp) {
             TrackSizes.forEachIndexed { i, size ->
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -683,7 +683,7 @@ private val Sliders = element(
             }
         }
     }
-    specimen("SliderDefaults.Thumb", "thumbSize", "thumb") {
+    extra("SliderDefaults.Thumb", "thumbSize", "thumb") {
         Stack(ColumnWidth, gap = 24.dp) {
             val own = rememberSliderState(0.35f)
             val touch = remember { MutableInteractionSource() }
@@ -704,13 +704,13 @@ private val Sliders = element(
             )
         }
     }
-    specimen("track", "LinearWavyProgressIndicator", "SliderState") {
+    extra("track", "LinearWavyProgressIndicator", "SliderState") {
         Stack(ColumnWidth, gap = 24.dp) {
             Scrubber()
             Waveform()
         }
     }
-    specimen("Label", "PlainTooltip") {
+    extra("Label", "PlainTooltip") {
         Stack(ColumnWidth.padding(top = 48.dp), gap = 40.dp) {
             Pin()
             val state = rememberSliderState(40f, trackRange = 0f..100f)
@@ -980,11 +980,11 @@ private val DatePickers = element(
             ) { DatePicker(state, Modifier.verticalScroll(rememberScrollState())) }
         }
     }
-    specimen("DisplayMode.Input", bleed = true, raised = true) {
+    extra("DisplayMode.Input", bleed = true, raised = true) {
         val state = rememberDatePickerState(initialSelectedDate = LocalDate.now(), yearRange = Years, initialDisplayMode = DisplayMode.Input)
         Fit(360.dp) { DatePicker(state, Modifier.widthIn(max = 480.dp), colors = dateColors(), focusRequester = null) }
     }
-    specimen("SelectableDates", bleed = true, raised = true) {
+    extra("SelectableDates", bleed = true, raised = true) {
         val state = rememberDatePickerState(initialSelectedDate = null, initialDisplayedMonth = YearMonth.now(), yearRange = Years, selectableDates = Workdays)
         Fit(360.dp) {
             DatePicker(
@@ -993,7 +993,7 @@ private val DatePickers = element(
             )
         }
     }
-    specimen("DatePickerDefaults.colors", bleed = true) {
+    extra("DatePickerDefaults.colors", bleed = true) {
         val c = MaterialTheme.colorScheme
         val state = rememberDatePickerState(initialSelectedDate = day(14), yearRange = Years)
         Fit(360.dp) {
@@ -1055,7 +1055,7 @@ private val DateRangePickers = element(
             )
         }
     }
-    specimen("DisplayMode.Input", bleed = true, raised = true) {
+    extra("DisplayMode.Input", bleed = true, raised = true) {
         val state = rememberDateRangePickerState(day(8), day(17), initialDisplayMode = DisplayMode.Input)
         Fit(360.dp) {
             // No way over to the calendar from here: its months scroll up and down.
@@ -1127,17 +1127,17 @@ private val TimePickers = element(
         val state = rememberTimePickerState(10, 10, is24Hour = false)
         Fit(288.dp) { TimePicker(state, layoutType = TimePickerLayoutType.Vertical) }
     }
-    specimen("TimePickerDefaults.vibrantColors", "TimePickerDefaults.shapes", bleed = true, raised = true) {
+    extra("TimePickerDefaults.vibrantColors", "TimePickerDefaults.shapes", bleed = true, raised = true) {
         val state = rememberTimePickerState(7, 15, is24Hour = false)
         Box(Modifier.padding(horizontal = 12.dp, vertical = 24.dp)) {
             Fit(356.dp) { TimePicker(state, TimePickerDefaults.shapes(), layoutType = TimePickerLayoutType.Vertical) }
         }
     }
-    specimen("is24Hour", raised = true) {
+    extra("is24Hour", raised = true) {
         val state = rememberTimePickerState(18, 45, is24Hour = true)
         Fit(288.dp) { TimePicker(state, TimePickerDefaults.shapes(), layoutType = TimePickerLayoutType.Vertical) }
     }
-    specimen("TimePickerLayoutType.Horizontal", bleed = true, raised = true) {
+    extra("TimePickerLayoutType.Horizontal", bleed = true, raised = true) {
         val state = rememberTimePickerState(10, 10, is24Hour = false)
         Box(Modifier.padding(horizontal = 12.dp, vertical = 24.dp)) {
             Fit(532.dp) { TimePicker(state, TimePickerDefaults.shapes(), layoutType = TimePickerLayoutType.Horizontal) }
@@ -1147,7 +1147,7 @@ private val TimePickers = element(
         val state = rememberTimePickerState(8, 45, is24Hour = false)
         Fit(288.dp) { Calm { TimeInput(state) } }
     }
-    specimen("TimeInputDefaults.vibrantColors", "TimeInput", "TimeInputDefaults.shapes", raised = true) {
+    extra("TimeInputDefaults.vibrantColors", "TimeInput", "TimeInputDefaults.shapes", raised = true) {
         val state = rememberTimePickerState(21, 5, is24Hour = false)
         Fit(288.dp) { Calm { TimeInput(state, TimeInputDefaults.shapes()) } }
     }
@@ -1175,7 +1175,7 @@ private val TimePickers = element(
             ) { if (mode == TimePickerDisplayMode.Picker) TimePicker(state) else TimeInput(state) }
         }
     }
-    specimen("VibrantTimePickerDialog", "TimePickerDialogDefaults.ScrollDisplayModeToggle") {
+    extra("VibrantTimePickerDialog", "TimePickerDialogDefaults.ScrollDisplayModeToggle") {
         var time by remember { mutableStateOf(LocalTime.of(22, 15)) }
         var open by remember { mutableStateOf(false) }
         OpenButton(ShortTime.format(time), R.drawable.sym_bedtime) { open = true }
@@ -1239,7 +1239,7 @@ private val ScrollFields = element(
         }
     }
     specimen("rememberScrollFieldState", "ScrollField", "timer") { Countdown() }
-    specimen("ScrollFieldDefaults.Item", "field") {
+    extra("ScrollFieldDefaults.Item", "field") {
         val names = Sample.interests
         ScrollField(
             rememberScrollFieldState(names.size, 2), "Interest", Modifier.size(280.dp, 160.dp),
@@ -1255,7 +1255,7 @@ private val ScrollFields = element(
             )
         }
     }
-    specimen("ScrollFieldDefaults.colors", "ScrollFieldDefaults.flingBehavior", "overshootSelectionAnimationSpec") {
+    extra("ScrollFieldDefaults.colors", "ScrollFieldDefaults.flingBehavior", "overshootSelectionAnimationSpec") {
         val c = MaterialTheme.colorScheme
         val state = rememberScrollFieldState(100, 42)
         ScrollField(
@@ -1411,7 +1411,7 @@ private val Menus = element(
         var last by remember { mutableIntStateOf(0) }
         Opener(Sample.menu[last]) { open, close -> ActionGroups(open, close, vibrant = false) { last = it } }
     }
-    specimen("MenuDefaults.itemVibrantColors", "MenuDefaults.groupVibrantContainerColor") {
+    extra("MenuDefaults.itemVibrantColors", "MenuDefaults.groupVibrantContainerColor") {
         var last by remember { mutableIntStateOf(4) }
         Opener(Sample.menu[last]) { open, close -> ActionGroups(open, close, vibrant = true) { last = it } }
     }
@@ -1447,8 +1447,8 @@ private val Menus = element(
             }
         }
     }
-    specimen("DropdownMenuItem", "supportingText", "MenuDefaults.DropdownMenuGroupLabel") { EveryItem() }
-    specimen("MenuAnchorPosition", "rememberDropdownMenuPopupPositionProvider") {
+    extra("DropdownMenuItem", "supportingText", "MenuDefaults.DropdownMenuGroupLabel") { EveryItem() }
+    extra("MenuAnchorPosition", "rememberDropdownMenuPopupPositionProvider") {
         Flow {
             listOf(
                 "Above" to MenuAnchorPosition.Above, "Below" to MenuAnchorPosition.Below,
@@ -1586,7 +1586,7 @@ private val DropdownFields = element(
         }
     }
     specimen("ExposedDropdownMenuAnchorType.PrimaryEditable", "ExposedDropdownMenuAnchorType.SecondaryEditable", "autocomplete") { FilterField() }
-    specimen("ExposedDropdownMenuDefaults.outlinedTextFieldColors", "SelectableDropdownMenuItem") { PersonField() }
+    extra("ExposedDropdownMenuDefaults.outlinedTextFieldColors", "SelectableDropdownMenuItem") { PersonField() }
 }
 
 @Composable

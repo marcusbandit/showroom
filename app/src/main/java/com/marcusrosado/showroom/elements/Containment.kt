@@ -246,7 +246,7 @@ private val Cards = element(
     },
 ) {
     specimen("Card") { HeroCard(0) }
-    specimen("CardDefaults.cardColors", "Card") {
+    extra("CardDefaults.cardColors", "Card") {
         val c = MaterialTheme.colorScheme
         Stack(gap = 12.dp) {
             listOf(c.primaryContainer, c.tertiaryContainer, c.secondaryContainer, c.surfaceContainerHighest).chunked(2).forEachIndexed { row, colors ->
@@ -300,7 +300,7 @@ private val Cards = element(
             ) { Portrait(8, liked) }
         }
     }
-    specimen("enabled", "Card", "ElevatedCard", "OutlinedCard") {
+    extra("enabled", "Card", "ElevatedCard", "OutlinedCard") {
         Flow {
             val inside: @Composable ColumnScope.() -> Unit = { Box(Modifier.size(88.dp, 72.dp), Alignment.Center) { Sym(R.drawable.sym_lock) } }
             Card({}, enabled = false, content = inside)
@@ -389,7 +389,7 @@ private val Carousels = element(
             )
         }
     }
-    specimen("CarouselDefaults.multiBrowseFlingBehavior", bleed = true) {
+    extra("CarouselDefaults.multiBrowseFlingBehavior", bleed = true) {
         val state = rememberCarouselState { Sample.people.size }
         HorizontalMultiBrowseCarousel(
             state, preferredItemWidth = 148.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
@@ -397,7 +397,7 @@ private val Carousels = element(
             minSmallItemWidth = 48.dp, maxSmallItemWidth = 72.dp, contentPadding = CarouselPadding,
         ) { i -> Slide(i + 8, 200.dp, CircleShape, label = false) }
     }
-    specimen("carouselParallaxScrollEffect", bleed = true) {
+    extra("carouselParallaxScrollEffect", bleed = true) {
         val state = rememberLazyListState()
         val info = remember(state) { CarouselParallaxScrollEffectLayoutInfoProvider(state) }
         LazyRow(
@@ -643,7 +643,7 @@ private val Lists = element(
             }
         }
     }
-    specimen("ListItemDefaults.segmentedColors", "SegmentedListItem") {
+    extra("ListItemDefaults.segmentedColors", "SegmentedListItem") {
         Column(Modifier.widthIn(max = 520.dp), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             val c = MaterialTheme.colorScheme
             val colors = ListItemDefaults.segmentedColors(
@@ -666,7 +666,7 @@ private val Lists = element(
             }
         }
     }
-    specimen("onClick", "SegmentedListItem") { OpeningList() }
+    extra("onClick", "SegmentedListItem") { OpeningList() }
     specimen("draggedShape", "SegmentedListItem", "ListItemDefaults.elevation") { ReorderList(6) }
 }
 
@@ -703,7 +703,7 @@ private val Dividers = element(
             }
         }
     }
-    specimen("Modifier.padding", "HorizontalDivider", bleed = true) {
+    extra("Modifier.padding", "HorizontalDivider", bleed = true) {
         var inset by remember { mutableFloatStateOf(72f) }
         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             repeat(4) { i ->
@@ -730,7 +730,7 @@ private val Dividers = element(
             }
         }
     }
-    specimen("DividerDefaults.color") {
+    extra("DividerDefaults.color") {
         val c = MaterialTheme.colorScheme
         Row(Modifier.height(96.dp), Arrangement.spacedBy(24.dp)) {
             listOf(DividerDefaults.color, c.outline, c.primary, c.tertiary, c.error).forEachIndexed { i, color ->
@@ -974,7 +974,7 @@ private val Swipes = element(
             }
         }
     }
-    specimen("enableDismissFromEndToStart", "SwipeToDismissBox", bleed = true) {
+    extra("enableDismissFromEndToStart", "SwipeToDismissBox", bleed = true) {
         Column(Modifier.fillMaxWidth().heightIn(min = 312.dp).padding(8.dp)) {
             Sample.tracks.take(4).forEachIndexed { i, track ->
                 SwipeRow(fromStart = false, fromEnd = true) { shape ->
@@ -988,7 +988,7 @@ private val Swipes = element(
             }
         }
     }
-    specimen("SwipeToDismissBoxState", "dismiss", "reset") {
+    extra("SwipeToDismissBoxState", "dismiss", "reset") {
         val state = rememberSwipeToDismissBoxState()
         val scope = rememberCoroutineScope()
         SwipeFeel(state)
@@ -1101,7 +1101,7 @@ private val Scaffolds = element(
     },
 ) {
     screen("Scaffold", "SnackbarHost", "FloatingActionButton", ownBar = true) { Inbox() }
-    specimen("FabPosition", "Scaffold", bleed = true) {
+    extra("FabPosition", "Scaffold", bleed = true) {
         MiniScreen(320.dp) {
             var at by remember { mutableIntStateOf(1) }
             val places = listOf(FabPosition.Start, FabPosition.Center, FabPosition.End, FabPosition.EndOverlay)
@@ -1200,7 +1200,7 @@ private val Scrollbars = element(
             item { UnderBar() }
         }
     }
-    screen("InteractiveScrollbarDefaults.colors", "interactiveScrollbar") {
+    extraScreen("InteractiveScrollbarDefaults.colors", "interactiveScrollbar") {
         val state = rememberLazyGridState()
         val scope = rememberCoroutineScope()
         val bar = state.scrollIndicatorState
@@ -1239,7 +1239,7 @@ private val Scrollbars = element(
             item { UnderBar() }
         }
     }
-    specimen("Orientation.Horizontal", "nonInteractiveScrollbar", bleed = true) {
+    extra("Orientation.Horizontal", "nonInteractiveScrollbar", bleed = true) {
         val state = rememberLazyListState()
         LazyRow(
             Modifier.fillMaxWidth().then(
@@ -1432,7 +1432,7 @@ private val Dialogs = element(
             if (open >= 0) PersonDialog(open) { open = -1 }
         }
     }
-    specimen("DialogProperties", "usePlatformDefaultWidth", "AlertDialog", "BasicAlertDialog") {
+    extra("DialogProperties", "usePlatformDefaultWidth", "AlertDialog", "BasicAlertDialog") {
         Flow {
             var sort by remember { mutableIntStateOf(0) }
             val sent = remember { mutableStateListOf<Int>() }
@@ -1441,7 +1441,7 @@ private val Dialogs = element(
             Opener("Full screen", R.drawable.sym_fullscreen) { PageDialog(it) }
         }
     }
-    specimen("AlertDialogDefaults.containerColor", "AlertDialog", "shape") {
+    extra("AlertDialogDefaults.containerColor", "AlertDialog", "shape") {
         Flow {
             Opener(Sample.asks[3].confirm, R.drawable.sym_location_on) { close ->
                 val c = MaterialTheme.colorScheme
@@ -1657,8 +1657,8 @@ private val Sheets = element(
     }
     screen("BottomSheetScaffold", "sheetPeekHeight") { Player() }
     screen("BottomSheet", "Scrim") { InPlaceSheet() }
-    screen("BottomSheetDefaults.DragHandle", "sheetDragHandle") { Handles() }
-    specimen("Scrim", "ScrimDefaults", bleed = true) {
+    extraScreen("BottomSheetDefaults.DragHandle", "sheetDragHandle") { Handles() }
+    extra("Scrim", "ScrimDefaults", bleed = true) {
         var strength by remember { mutableFloatStateOf(0.6f) }
         Column {
             Box(Modifier.fillMaxWidth().height(280.dp)) {
