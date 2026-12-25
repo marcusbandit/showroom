@@ -40,6 +40,7 @@ import kotlin.math.roundToInt
 private val BarHeight = 64.dp
 private val BarMargin = 12.dp
 private val TabSpacing = 2.dp
+private val TabWidth = 48.dp
 
 /** Lays a [FloatingTabBar] of [tabs] over [content], whose lists keep room for it through [LocalNavBar] even while it is away. */
 @Composable
@@ -69,15 +70,17 @@ internal fun FloatingTabBar(modifier: Modifier = Modifier, tabs: @Composable () 
     shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 6.dp,
 ) { TabShares(Modifier.padding(horizontal = 6.dp).selectableGroup(), tabs) }
 
-/** Gives each tab its own width and an equal share of the room left. With too little, the widest gives way. */
+/** Gives each tab its own width and an equal share of the room left. With too little, the titles give way. */
 @Composable
 private fun TabShares(modifier: Modifier, tabs: @Composable () -> Unit) = Layout(tabs, modifier) { measurables, constraints ->
     val spacing = TabSpacing.roundToPx()
     val own = measurables.map { it.maxIntrinsicWidth(constraints.maxHeight) }
     val room = constraints.maxWidth - spacing * (measurables.size - 1) - own.sum()
-    val widest = own.indexOf(own.maxOrNull())
+    // Shared by how much each has to give, so nothing jumps while one title goes and the next one comes.
+    val spare = own.map { (it - TabWidth.roundToPx()).coerceAtLeast(0) }
+    val total = spare.sum().coerceAtLeast(1)
     val placeables = measurables.mapIndexed { i, tab ->
-        val extra = if (room >= 0) room / measurables.size else if (i == widest) room else 0
+        val extra = if (room >= 0) room / measurables.size else (room.toLong() * spare[i] / total).toInt()
         val width = (own[i] + extra).coerceAtLeast(0)
         tab.measure(Constraints(width, width, 0, constraints.maxHeight))
     }
@@ -103,11 +106,11 @@ internal fun FloatingTab(selected: Boolean, onClick: () -> Unit, label: String, 
     ) {
         Row(
             Modifier.selectable(selected, role = Role.Tab, onClick = onClick)
-                .then(if (selected) Modifier else Modifier.semantics { contentDescription = label })
-                .height(52.dp).widthIn(min = 48.dp).padding(horizontal = 12.dp),
+                .height(52.dp).widthIn(min = TabWidth).padding(horizontal = 12.dp),
             Arrangement.Center, Alignment.CenterVertically,
         ) {
-            icon()
+            // On the icon and not the tab, so a badge is still read after it.
+            Box(Modifier.semantics { if (!selected) contentDescription = label }) { icon() }
             if (named) Text(
                 label, Modifier.shareOfWidth { share }.padding(start = 8.dp),
                 style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,

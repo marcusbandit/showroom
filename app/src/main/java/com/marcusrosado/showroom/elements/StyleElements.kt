@@ -208,9 +208,8 @@ private fun ToneStrip(palette: Palette) {
     Column(Modifier.widthIn(max = 620.dp).fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().height(96.dp).pointerInput(Unit) {
-                fingerAcross { at ->
+                fingerAcross(onMeant = { touched = true }) { at ->
                     if (at == null) return@fingerAcross
-                    touched = true
                     open = (at.x / size.width * Tones.size).toInt().coerceIn(0, Tones.lastIndex)
                 }
             },

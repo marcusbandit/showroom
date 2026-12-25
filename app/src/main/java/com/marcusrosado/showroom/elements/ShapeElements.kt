@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -202,13 +203,29 @@ internal suspend fun PointerInputScope.finger(move: (Offset?) -> Unit) = awaitEa
     move(null)
 }
 
-/** The same for what only cares how far across the finger is. Up and down still scrolls the page. */
-internal suspend fun PointerInputScope.fingerAcross(move: (Offset?) -> Unit) = awaitEachGesture {
+/**
+ * The same for what only cares how far across the finger is. Up and down still scrolls the page.
+ * [onMeant] is called once the touch is a tap, a hold or a drag across, and not the start of a scroll.
+ */
+internal suspend fun PointerInputScope.fingerAcross(onMeant: () -> Unit = {}, move: (Offset?) -> Unit) = awaitEachGesture {
     val down = awaitFirstDown()
     move(down.position)
-    awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }?.let { start ->
-        move(start.position)
-        horizontalDrag(start.id) { it.consume(); move(it.position) }
+    var start: PointerInputChange? = null
+    val decided = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+        start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+        true
+    }
+    if (decided == null) {
+        onMeant()
+        start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+    }
+    val across = start
+    if (across != null) {
+        onMeant()
+        move(across.position)
+        horizontalDrag(across.id) { it.consume(); move(it.position) }
+    } else if (currentEvent.changes.none { it.pressed || it.isConsumed }) {
+        onMeant()
     }
     move(null)
 }
@@ -562,12 +579,21 @@ private fun CornerBlock(corner: Corner, color: Color) {
         if (pressed) (if (rest > 24.dp) 4.dp else 44.dp) else rest,
         MaterialTheme.motionScheme.fastSpatialSpec(), label = "corner",
     )
-    // Comes at once and leaves slowly, so a tap is enough to read it.
-    val value by animateFloatAsState(if (pressed) 1f else 0f, if (pressed) tween(80) else tween(500, 900), label = "value")
+    // A quick tap never counts as pressed in something that scrolls, so it is shown for a while after it.
+    var taps by remember { mutableIntStateOf(0) }
+    var tapped by remember { mutableStateOf(false) }
+    LaunchedEffect(taps) {
+        if (taps == 0) return@LaunchedEffect
+        tapped = true
+        delay(1000)
+        tapped = false
+    }
+    val shown = pressed || tapped
+    val value by animateFloatAsState(if (shown) 1f else 0f, tween(if (shown) 80 else 500), label = "value")
     Column(Modifier.width(134.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         Box(
             Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(radius.coerceAtLeast(0.dp)))
-                .background(color).clickable(touch, ripple()) {},
+                .background(color).clickable(touch, ripple()) { taps++ },
             Alignment.Center,
         ) { Tag(corner.value, Modifier.graphicsLayer { alpha = value }, contentColorFor(color)) }
         Tag(corner.name)

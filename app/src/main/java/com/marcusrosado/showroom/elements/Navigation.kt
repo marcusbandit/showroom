@@ -48,6 +48,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -345,9 +346,12 @@ private fun FavoriteGrid(scroll: Boolean) = LazyVerticalGrid(
 
 /** The four places of a photos app. */
 @Composable
-private fun PhotosPage(at: Int, modifier: Modifier = Modifier, added: Int = 0, scroll: Boolean = false) = Turn(at, modifier) {
+private fun PhotosPage(
+    at: Int, modifier: Modifier = Modifier, added: Int = 0, scroll: Boolean = false,
+    photos: @Composable () -> Unit = { PhotoGrid(added, scroll, PaddingValues(bottom = LocalNavBar.current)) },
+) = Turn(at, modifier) {
     when (it) {
-        0 -> PhotoGrid(added, scroll, PaddingValues(bottom = LocalNavBar.current))
+        0 -> photos()
         1 -> PhotoSearch(scroll)
         2 -> AlbumGrid(scroll)
         else -> FavoriteGrid(scroll)
@@ -399,9 +403,9 @@ private fun Unknown() = Box(Modifier.size(40.dp).background(MaterialTheme.colorS
 private fun MailPage(at: Int, modifier: Modifier = Modifier, scroll: Boolean = false) = Turn(at, modifier) { folder ->
     BoxWithConstraints {
         val roomy = maxWidth >= 260.dp
-        val fits = (maxHeight / (72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))).toInt()
+        val fits = ((maxHeight - LocalNavBar.current) / (72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))).toInt()
         val mail = Folders[folder].let { if (scroll) it else it.take(fits) }
-        LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = scroll) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalNavBar.current), userScrollEnabled = scroll) {
             items(mail) {
                 ListItem(
                     leadingContent = if (roomy) ({ if (it.from == null) Face(it.who) else Unknown() }) else null,
@@ -1711,7 +1715,11 @@ private val FloatingTabs = element(
         val picked = remember { mutableStateListOf<Int>() }
         val gone = remember { mutableStateListOf<Int>() }
         val liked = remember { mutableStateListOf<Int>() }
+        val grid = rememberLazyGridState()
         val selecting = picked.isNotEmpty()
+        // Kept while the actions leave, or the heart would empty on the way.
+        var allLiked by remember { mutableStateOf(false) }
+        if (selecting) allLiked = picked.all { it in liked }
         val motion = MaterialTheme.motionScheme
         Scaffold(topBar = {
             TopAppBar(
@@ -1720,15 +1728,16 @@ private val FloatingTabs = element(
             )
         }) { inner ->
             Box(Modifier.fillMaxSize().padding(top = inner.calculateTopPadding()).clipToBounds()) {
-                FloatingTabBarLayout(visible = !selecting, tabs = { PhotoTabs(at) { at = it } }) {
-                    if (at != 0) PhotosPage(at, scroll = true) else LazyVerticalGrid(
-                        Thumbs, Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalNavBar.current),
+                // The bar still takes taps on its way out.
+                FloatingTabBarLayout(visible = !selecting, tabs = { PhotoTabs(at) { if (!selecting) at = it } }) {
+                    PhotosPage(at, scroll = true) { LazyVerticalGrid(
+                        Thumbs, Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(bottom = LocalNavBar.current),
                         horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         items((0..39).filter { it !in gone }, key = { it }) {
                             Box(Modifier.animateItem()) { PickPhoto(it, it in picked) { if (!picked.remove(it)) picked += it } }
                         }
-                    }
+                    } }
                 }
                 AnimatedVisibility(
                     selecting, Modifier.align(Alignment.BottomCenter), label = "actions",
@@ -1738,15 +1747,14 @@ private val FloatingTabs = element(
                         true, Modifier.padding(bottom = LocalNavBar.current).padding(12.dp),
                         colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(), expandedShadowElevation = 3.dp,
                     ) {
-                        val all = selecting && picked.all { it in liked }
-                        Act(if (all) R.drawable.sym_favorite_fill else R.drawable.sym_favorite, "Favorite") { if (all) liked -= picked else liked += picked.filter { it !in liked } }
+                        Act(if (allLiked) R.drawable.sym_favorite_fill else R.drawable.sym_favorite, "Favorite") { if (allLiked) liked -= picked else liked += picked.filter { it !in liked } }
                         Act(R.drawable.sym_delete, "Delete") { gone += picked; picked.clear() }
                     }
                 }
             }
         }
         // After the overlay's own, so it comes first.
-        BackHandler(selecting) { picked.clear() }
+        BackHandler(selecting || at != 0) { if (selecting) picked.clear() else at = 0 }
     }
 }
 
