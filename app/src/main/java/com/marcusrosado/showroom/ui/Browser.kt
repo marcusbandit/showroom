@@ -260,6 +260,7 @@ private fun Jump(sections: List<Section>, current: Int, look: Look, onLook: (Loo
 
 private sealed interface Cell {
     class Head(val section: Section, val index: Int) : Cell
+    class Composites(val section: Section) : Cell
     class Tile(val element: Element, val wide: Boolean, val phase: Int) : Cell
 }
 
@@ -268,19 +269,22 @@ private fun gallery(sections: List<Section>): List<Cell> = buildList {
     var phase = 0
     sections.forEachIndexed { n, section ->
         add(Cell.Head(section, n))
-        val waiting = section.elements.toMutableList()
-        while (waiting.isNotEmpty()) {
-            val first = waiting.removeAt(0)
-            if (first.wide) {
-                add(Cell.Tile(first, true, phase++))
-                continue
-            }
-            val mate = waiting.indexOfFirst { !it.wide }
-            if (mate < 0) {
-                add(Cell.Tile(first, true, phase++))
-            } else {
-                add(Cell.Tile(first, false, phase++))
-                add(Cell.Tile(waiting.removeAt(mate), false, phase++))
+        for (group in listOf(section.primitives, section.composites)) {
+            if (group === section.composites && group.isNotEmpty()) add(Cell.Composites(section))
+            val waiting = group.toMutableList()
+            while (waiting.isNotEmpty()) {
+                val first = waiting.removeAt(0)
+                if (first.wide) {
+                    add(Cell.Tile(first, true, phase++))
+                    continue
+                }
+                val mate = waiting.indexOfFirst { !it.wide }
+                if (mate < 0) {
+                    add(Cell.Tile(first, true, phase++))
+                } else {
+                    add(Cell.Tile(first, false, phase++))
+                    add(Cell.Tile(waiting.removeAt(mate), false, phase++))
+                }
             }
         }
     }
@@ -317,7 +321,7 @@ private fun Gallery(cells: List<Cell>, state: LazyGridState, selected: String?, 
     ) {
         items(
             count = cells.size,
-            key = { i -> when (val c = cells[i]) { is Cell.Head -> "head ${c.section.name}"; is Cell.Tile -> c.element.id } },
+            key = { i -> when (val c = cells[i]) { is Cell.Head -> "head ${c.section.name}"; is Cell.Composites -> "composites ${c.section.name}"; is Cell.Tile -> c.element.id } },
             span = { i -> GridItemSpan(if ((cells[i] as? Cell.Tile)?.wide == false) 1 else 2) },
             contentType = { i -> cells[i]::class },
         ) { i ->
@@ -327,11 +331,19 @@ private fun Gallery(cells: List<Cell>, state: LazyGridState, selected: String?, 
                     Modifier.padding(start = 8.dp, top = if (c.index == 0) 8.dp else 24.dp, bottom = 4.dp),
                     style = MaterialTheme.typography.headlineSmallEmphasized,
                 )
+                is Cell.Composites -> CompositesHead(Modifier.padding(top = 12.dp, bottom = 4.dp))
                 is Cell.Tile -> Tile(c, clock, c.element.id == selected, onPick)
             }
         }
     }
 }
+
+/** Under a section's own heading, so it is a size smaller. */
+@Composable
+private fun CompositesHead(modifier: Modifier) = Text(
+    "Composites", modifier.padding(start = 8.dp),
+    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMediumEmphasized,
+)
 
 @Composable
 private fun Tile(cell: Cell.Tile, clock: State<Int>, selected: Boolean, onPick: (Pick) -> Unit) {
@@ -377,13 +389,16 @@ private fun Tile(cell: Cell.Tile, clock: State<Int>, selected: Boolean, onPick: 
 
 private sealed interface Line {
     class Head(val section: Section) : Line
+    data object Composites : Line
     class Row(val element: Element, val index: Int, val count: Int) : Line
 }
 
 private fun index(sections: List<Section>): List<Line> = buildList {
     for (section in sections) {
         add(Line.Head(section))
-        section.elements.forEachIndexed { i, e -> add(Line.Row(e, i, section.elements.size)) }
+        section.primitives.forEachIndexed { i, e -> add(Line.Row(e, i, section.primitives.size)) }
+        if (section.composites.isNotEmpty()) add(Line.Composites)
+        section.composites.forEachIndexed { i, e -> add(Line.Row(e, i, section.composites.size)) }
     }
 }
 
@@ -410,6 +425,7 @@ private fun Index(rows: List<Line>, state: androidx.compose.foundation.lazy.Lazy
                     Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp),
                     style = MaterialTheme.typography.headlineSmallEmphasized,
                 )
+                is Line.Composites -> CompositesHead(Modifier.padding(top = 12.dp, bottom = 8.dp))
                 is Line.Row -> {
                     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
                     SegmentedListItem(

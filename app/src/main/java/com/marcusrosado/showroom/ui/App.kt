@@ -1,5 +1,6 @@
 package com.marcusrosado.showroom.ui
 
+import android.app.UiModeManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,8 +36,10 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -46,9 +49,12 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.marcusrosado.showroom.Catalog
 import com.marcusrosado.showroom.Element
 import com.marcusrosado.showroom.Tab
+import com.marcusrosado.showroom.data.Brightness
 import com.marcusrosado.showroom.data.ColorStore
 import com.marcusrosado.showroom.data.People
 import com.marcusrosado.showroom.data.Updates
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** How the browser shows a tab. */
 enum class Look { Gallery, List }
@@ -57,7 +63,7 @@ enum class Look { Gallery, List }
 data class Pick(val element: Element, val specimen: String? = null, val from: Rect? = null)
 
 @Composable
-fun App(colors: ColorStore, people: People, updates: Updates, wanted: String?, onOpened: () -> Unit) {
+fun App(colors: ColorStore, people: People, updates: Updates, wanted: String?, arrived: () -> Boolean, onOpened: () -> Unit) {
     val choice by colors.choice.collectAsStateWithLifecycle()
     val shots by people.shots.collectAsStateWithLifecycle()
 
@@ -70,8 +76,24 @@ fun App(colors: ColorStore, people: People, updates: Updates, wanted: String?, o
     LaunchedEffect(updates, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { updates.keepLooking() } }
     var asked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!asked && !people.allowed) ask.launch(People.Permissions)
+        if (!asked && !people.allowed) {
+            // Not over the logo. Android does not always show one, so this does not wait forever.
+            withTimeoutOrNull(3000) { snapshotFlow(arrived).first { it } }
+            ask.launch(People.Permissions)
+        }
         asked = true
+    }
+
+    // The logo comes before any of this code, in the brightness Android knows of.
+    val context = LocalContext.current
+    LaunchedEffect(choice.brightness) {
+        context.getSystemService(UiModeManager::class.java).setApplicationNightMode(
+            when (choice.brightness) {
+                Brightness.System -> UiModeManager.MODE_NIGHT_AUTO
+                Brightness.Light -> UiModeManager.MODE_NIGHT_NO
+                Brightness.Dark -> UiModeManager.MODE_NIGHT_YES
+            },
+        )
     }
 
     ShowroomTheme(choice) {

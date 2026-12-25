@@ -33,19 +33,25 @@ class MainActivity : ComponentActivity() {
     /** An element to open, from `am start --es open <id>`. scripts/tour.sh walks the app with it. */
     private var wanted by mutableStateOf<String?>(null)
 
+    /** The logo is gone and the app can be seen. */
+    private var arrived by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         splashScreen.setOnExitAnimationListener(::leaveSplash)
         val app = application as ShowroomApp
         if (savedInstanceState == null) wanted = intent.getStringExtra("open")
-        setContent { App(app.colors, app.people, app.updates, wanted) { wanted = null } }
+        setContent { App(app.colors, app.people, app.updates, wanted, { arrived }) { wanted = null } }
     }
 
     /** Lets the logo finish what it began, however soon the app is ready, and then fades to the app. */
     private fun leaveSplash(splash: SplashScreenView) {
+        // The app under it is live already, and must not get taps nobody can aim.
+        splash.isClickable = true
         val began = splash.iconAnimationStart
-        val length = splash.iconAnimationDuration
+        // The logo keeps to the phone's animation speed.
+        val length = splash.iconAnimationDuration?.let { Duration.ofMillis((it.toMillis() * ValueAnimator.getDurationScale()).toLong()) }
         val left = if (began == null || length == null || !ValueAnimator.areAnimatorsEnabled()) 0L
         else Duration.between(Instant.now(), began + length).toMillis().coerceIn(0, length.toMillis())
         splash.postDelayed({
@@ -57,7 +63,7 @@ class MainActivity : ComponentActivity() {
                 splash.addView(done, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
                 splash.postOnAnimation { icon.visibility = View.INVISIBLE }
             }
-            splash.animate().alpha(0f).setStartDelay(50).setDuration(180).withEndAction(splash::remove)
+            splash.animate().alpha(0f).setStartDelay(50).setDuration(180).withEndAction { splash.remove(); arrived = true }
         }, left)
     }
 

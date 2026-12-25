@@ -68,6 +68,8 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marcusrosado.showroom.Catalog
@@ -93,28 +95,31 @@ fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () ->
     val target = element.specimens.indexOfFirst { it.name == focus }
     // The extras that were asked for.
     var extras by rememberSaveable { mutableStateOf(setOf<Int>()) }
-    LaunchedEffect(element, focus) {
-        if (target < 0) return@LaunchedEffect
-        if (element.specimens[target].let { it.extra && !it.screen }) extras = extras + target
-        list.scrollToItem(target)
-        behavior.state.heightOffset = behavior.state.heightOffsetLimit
-        glow.snapTo(1f)
-        if (element.specimens[target].extra) {
-            // It was still closed when the list went there, and the end of the page left it low.
-            delay(300)
-            list.animateScrollToItem(target)
-        }
-        glow.animateTo(0f, androidx.compose.animation.core.tween(1600, 500))
-    }
-
     // The example that is open over the page, and where it grew out of.
     var opened by rememberSaveable { mutableStateOf<Int?>(null) }
     var visited by rememberSaveable { mutableStateOf(visit) }
     if (visit != null && visit != visited) {
         visited = visit
         opened = null
-        extras = setOfNotNull(target.takeIf { it >= 0 })
+        extras = setOfNotNull(target.takeIf { it >= 0 && !element.specimens[it].screen })
     }
+    // Also when the same example is asked for again.
+    LaunchedEffect(element, focus, visited) {
+        if (target < 0) return@LaunchedEffect
+        if (element.specimens[target].let { it.extra && !it.screen }) extras = extras + target
+        list.scrollToItem(target)
+        behavior.state.heightOffset = behavior.state.heightOffsetLimit
+        glow.snapTo(1f)
+        val extra = element.specimens[target].extra
+        // On its own, because a finger on the list stops the scroll and the ring still has to fade.
+        if (extra) launch {
+            // It was still closed when the list went there, and the end of the page left it low.
+            delay(300)
+            list.animateScrollToItem(target)
+        }
+        glow.animateTo(0f, androidx.compose.animation.core.tween(1600, if (extra) 1100 else 500))
+    }
+
     var origin by remember { mutableStateOf<Rect?>(null) }
     var pane by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
@@ -256,12 +261,15 @@ private fun Extra(
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val scope = rememberCoroutineScope()
     val view = remember { BringIntoViewRequester() }
+    val under = with(LocalDensity.current) { (LocalNavBar.current + 12.dp).toPx() }
     val toggle = {
         onToggle()
         if (!open) scope.launch {
             // Once it has its height, or only the part that is there would come into view.
             delay(300)
-            view.bringIntoView()
+            // With room for the phone's own bar, which lies over the end of the list.
+            val size = place[0]?.takeIf { it.isAttached }?.size ?: return@launch
+            view.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + under))
         }
     }
     val motion = MaterialTheme.motionScheme
@@ -285,7 +293,7 @@ private fun Extra(
             Row(
                 Modifier.fillMaxWidth().semantics {
                     if (!specimen.screen) if (open) collapse { toggle(); true } else expand { toggle(); true }
-                }.clickable { if (specimen.screen) place[0]?.let(onOpen) else toggle() }
+                }.clickable(onClickLabel = if (specimen.screen) "Open" else null, role = Role.Button) { if (specimen.screen) place[0]?.let(onOpen) else toggle() }
                     .heightIn(min = 56.dp).padding(start = 20.dp, end = 16.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {

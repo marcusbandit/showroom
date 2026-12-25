@@ -1,7 +1,7 @@
 package com.marcusrosado.showroom.elements
 
 import android.content.ClipData
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -31,6 +31,8 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
@@ -67,40 +69,56 @@ private val Gap = 3.dp
 @Composable
 internal fun RoleList(vararg roles: Role) {
     var open by remember { mutableStateOf<Int?>(null) }
-    var held by remember { mutableStateOf(false) }
+    // The row a hold began on and where the finger was, or null when nothing is held.
+    var held by remember { mutableStateOf<Pair<Int, Float>?>(null) }
+    var finger by remember { mutableFloatStateOf(0f) }
+    var leaving by remember { mutableFloatStateOf(0f) }
     val haptics = LocalHapticFeedback.current
     val motion = MaterialTheme.motionScheme
     val text = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val count = roles.size
     val row = RowHeight * text
     // Large letters grow less than small ones, and most of these are large.
-    val tall = OpenHeight * ((1f + text) / 2f)
+    val full = OpenHeight * ((1f + text) / 2f)
+    // A back swipe starts to close it.
+    val tall = full - (full - row) * (0.3f * leaving)
     // The rest give up their height for the open one, and a short list grows by what is missing.
     val sliver = ((row * count - tall) / (count - 1)).coerceIn(SliverHeight, row)
     // The list itself never overshoots, or everything below it on the page would shake.
     val height by animateDpAsState(
         (if (open == null) row * count else tall + sliver * (count - 1)) + Gap * (count - 1), motion.defaultEffectsSpec(), label = "height",
     )
-    BackHandler(open != null) { open = null }
+    // Only there while a role is open, so of two lists the one opened last closes first.
+    if (open != null) PredictiveBackHandler { events ->
+        try {
+            events.collect { leaving = it.progress }
+            open = null
+        } finally {
+            leaving = 0f
+        }
+    }
     Column(
-        Modifier.widthIn(max = 560.dp).fillMaxWidth().height(height).pointerInput(count) {
+        Modifier.widthIn(max = 560.dp).fillMaxWidth().height(height).pointerInput(count, row) {
+            val step = (row + Gap).toPx()
             awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                held = false
+                finger = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position.y
+                held = null
                 do {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                    val finger = event.changes.first()
-                    if (held && finger.pressed && finger.positionChanged()) {
-                        // By where the rows lie at rest, so the one that opens never slips from under the finger.
-                        val at = (finger.position.y / size.height * count).toInt().coerceIn(0, count - 1)
+                    val touch = event.changes.first()
+                    finger = touch.position.y
+                    val from = held
+                    if (from != null && touch.pressed && touch.positionChanged()) {
+                        // By how far it slid and the height of a row at rest. The rows themselves are on the move.
+                        val at = (from.first + ((finger - from.second) / step).roundToInt()).coerceIn(0, count - 1)
                         if (at != open) {
                             open = at
                             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         }
-                        finger.consume()
+                        touch.consume()
                     }
                 } while (event.changes.any { it.pressed })
-                held = false
+                held = null
             }
         },
         Arrangement.spacedBy(Gap),
@@ -117,7 +135,7 @@ internal fun RoleList(vararg roles: Role) {
                 open = open == i,
                 squeezed = open != null && open != i,
                 onTap = if (open == null) null else ({ open = if (open == i) null else i }),
-                onHold = { open = i; held = true },
+                onHold = { open = i; held = i to finger },
             )
         }
     }
@@ -158,7 +176,8 @@ private fun RoleRow(
     val back = lerp(role.color, role.on, swap)
     val front = lerp(role.on, role.color, swap)
     // Some surfaces are the very colour of the stage they lie on.
-    val edge = if ("urface" in role.name || role.name == "background" || role.name == "scrim") MaterialTheme.colorScheme.outlineVariant else Color.Transparent
+    val low = role.name.startsWith("surface") && role.name != "surfaceTint" || role.name == "background" || role.name == "scrim"
+    val edge = if (low) MaterialTheme.colorScheme.outlineVariant else Color.Transparent
     Box(
         modifier.fillMaxWidth().clip(shape).background(back).border(1.dp, edge, shape).combinedClickable(
             interactionSource = touch,
@@ -166,7 +185,7 @@ private fun RoleRow(
             onLongClickLabel = "Open",
             onLongClick = onHold,
             onClick = { if (onTap != null) onTap() else taps++ },
-        ),
+        ).semantics { if (squeezed) contentDescription = role.name },
         Alignment.CenterStart,
     ) {
         if (label > 0f) Row(

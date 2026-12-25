@@ -12,7 +12,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,11 +48,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -84,7 +88,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,6 +100,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -106,6 +110,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.marcusrosado.showroom.R
@@ -152,6 +157,9 @@ private val ClockSpots = listOf(
     Spot("Stopwatch", R.drawable.sym_timer, R.drawable.sym_timer_fill),
     Spot("Bedtime", R.drawable.sym_bedtime, R.drawable.sym_bedtime_fill),
 )
+
+/** The first five folders, which is as many as a bar holds. */
+private val MailBarSpots = MailSpots.take(5)
 
 /** Filled when it is the current place, with a badge until it has been visited. */
 @Composable
@@ -338,9 +346,12 @@ private fun FavoriteGrid(scroll: Boolean) = LazyVerticalGrid(
 
 /** The four places of a photos app. */
 @Composable
-private fun PhotosPage(at: Int, modifier: Modifier = Modifier, added: Int = 0, scroll: Boolean = false) = Turn(at, modifier) {
+private fun PhotosPage(
+    at: Int, modifier: Modifier = Modifier, added: Int = 0, scroll: Boolean = false,
+    photos: @Composable () -> Unit = { PhotoGrid(added, scroll, PaddingValues(bottom = LocalNavBar.current)) },
+) = Turn(at, modifier) {
     when (it) {
-        0 -> PhotoGrid(added, scroll, PaddingValues(bottom = LocalNavBar.current))
+        0 -> photos()
         1 -> PhotoSearch(scroll)
         2 -> AlbumGrid(scroll)
         else -> FavoriteGrid(scroll)
@@ -392,9 +403,9 @@ private fun Unknown() = Box(Modifier.size(40.dp).background(MaterialTheme.colorS
 private fun MailPage(at: Int, modifier: Modifier = Modifier, scroll: Boolean = false) = Turn(at, modifier) { folder ->
     BoxWithConstraints {
         val roomy = maxWidth >= 260.dp
-        val fits = (maxHeight / (72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))).toInt()
+        val fits = ((maxHeight - LocalNavBar.current) / (72.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))).toInt()
         val mail = Folders[folder].let { if (scroll) it else it.take(fits) }
-        LazyColumn(Modifier.fillMaxSize(), userScrollEnabled = scroll) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalNavBar.current), userScrollEnabled = scroll) {
             items(mail) {
                 ListItem(
                     leadingContent = if (roomy) ({ if (it.from == null) Face(it.who) else Unknown() }) else null,
@@ -1529,36 +1540,25 @@ private val Panes = element(
     wide = true,
     keywords = "foldable tablet list detail split two pane supporting",
     tile = {
-        val state = rememberPaneExpansionState()
+        // Drawn by hand: the scaffold's panes and handle crash when the gallery drops a tile whose split still moves.
         val split by animateFloatAsState(if (on) 0.62f else 0.38f, MaterialTheme.motionScheme.slowSpatialSpec(), label = "split")
-        LaunchedEffect(state) { snapshotFlow { split }.collect { state.setFirstPaneProportion(it.coerceIn(0f, 1f)) } }
-        ListDetailPaneScaffold(
-            directive = TwoPanes,
-            value = ThreePaneScaffoldValue(Shown, Shown, Gone),
-            listPane = {
-                AnimatedPane {
-                    Column(Modifier.padding(start = 12.dp, top = 12.dp), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                        repeat(3) { i ->
-                            SegmentedListItem(
-                                selected = beat / 2 % 3 == i, onClick = {}, shapes = ListItemDefaults.segmentedShapes(i, 3),
-                                leadingContent = { Face(i, 28.dp) }, contentPadding = PaddingValues(8.dp, 4.dp),
-                            ) { Line(first(i)) }
-                        }
-                    }
+        val share = split.coerceIn(0.1f, 0.9f)
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(share).fillMaxHeight().padding(start = 12.dp, top = 12.dp), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                repeat(3) { i ->
+                    SegmentedListItem(
+                        selected = beat / 2 % 3 == i, onClick = {}, shapes = ListItemDefaults.segmentedShapes(i, 3),
+                        leadingContent = { Face(i, 28.dp) }, contentPadding = PaddingValues(8.dp, 4.dp),
+                    ) { Line(first(i)) }
                 }
-            },
-            detailPane = {
-                AnimatedPane {
-                    val mail = Inbox[beat / 2 % 3]
-                    Column(Modifier.fillMaxSize().padding(top = 14.dp, end = 16.dp), Arrangement.spacedBy(6.dp)) {
-                        Text(mail.subject, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(mail.text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            },
-            paneExpansionDragHandle = { Handle(it) },
-            paneExpansionState = state,
-        )
+            }
+            Box(Modifier.width(24.dp), Alignment.Center) { VerticalDragHandle() }
+            val mail = Inbox[beat / 2 % 3]
+            Column(Modifier.weight(1f - share).fillMaxHeight().padding(top = 14.dp, end = 16.dp), Arrangement.spacedBy(6.dp)) {
+                Text(mail.subject, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(mail.text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, overflow = TextOverflow.Ellipsis)
+            }
+        }
     },
 ) {
     screen("ListDetailPaneScaffold", "VerticalDragHandle", "rememberPaneExpansionState") {
@@ -1657,3 +1657,106 @@ private val Panes = element(
 }
 
 val NavigationElements = listOf(NavBars, Rails, Drawers, Panes)
+
+// Floating tab bar
+
+@Composable
+private fun PhotoTabs(at: Int, onPick: (Int) -> Unit) =
+    PhotoSpots.forEachIndexed { i, spot -> FloatingTab(at == i, { onPick(i) }, spot.label) { SpotIcon(spot, at == i) } }
+
+@Composable
+private fun PickPhoto(index: Int, picked: Boolean, onPick: () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    val inset by animateDpAsState(if (picked) 10.dp else 0.dp, motion.fastSpatialSpec(), label = "inset")
+    val corner by animateDpAsState(if (picked) 20.dp else 0.dp, motion.fastSpatialSpec(), label = "corner")
+    Box(
+        Modifier.aspectRatio(1f).background(MaterialTheme.colorScheme.secondaryContainer)
+            .toggleable(picked, role = Role.Checkbox) { onPick() },
+    ) {
+        PersonPhoto(
+            index, Modifier.fillMaxSize().padding(inset.coerceAtLeast(0.dp)).clip(RoundedCornerShape(corner.coerceAtLeast(0.dp))),
+            contentDescription = first(index),
+        )
+        AnimatedVisibility(picked, Modifier.padding(4.dp), enter = scaleIn(), exit = scaleOut()) {
+            Sym(R.drawable.sym_check_circle_fill, Modifier.background(MaterialTheme.colorScheme.surface, CircleShape), tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+private val FloatingTabs = element(
+    name = "Floating tab bar",
+    icon = R.drawable.sym_toolbar,
+    wide = true,
+    keywords = "bottom navigation pill itadaki badge",
+    tile = {
+        val at = beat % 4
+        Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
+            Row(Modifier.fillMaxSize(), Arrangement.spacedBy(3.dp)) { repeat(3) { PersonPhoto(it, Modifier.weight(1f).fillMaxHeight(), zoom = 0.3f) } }
+            FloatingTabBar(Modifier.padding(12.dp)) { PhotoTabs(at) {} }
+        }
+    },
+) {
+    specimen("Four tabs", "Surface", "selectableGroup", bleed = true) {
+        MiniScreen(480.dp) {
+            var at by remember { mutableIntStateOf(0) }
+            FloatingTabBarLayout(tabs = { PhotoTabs(at) { at = it } }) { PhotosPage(at) }
+        }
+    }
+    specimen("Five tabs and badges", "BadgedBox", bleed = true) {
+        MiniScreen(400.dp) {
+            var at by remember { mutableIntStateOf(1) }
+            FloatingTabBarLayout(tabs = {
+                MailBarSpots.forEachIndexed { i, spot -> FloatingTab(at == i, { at = i }, spot.label) { SpotIcon(spot, at == i, badge = true) } }
+            }) { MailPage(at) }
+        }
+    }
+    screen("Away while selecting", "AnimatedVisibility", "HorizontalFloatingToolbar", ownBar = true) {
+        var at by remember { mutableIntStateOf(0) }
+        val picked = remember { mutableStateListOf<Int>() }
+        val gone = remember { mutableStateListOf<Int>() }
+        val liked = remember { mutableStateListOf<Int>() }
+        val grid = rememberLazyGridState()
+        val selecting = picked.isNotEmpty()
+        // Kept while the actions leave, or the heart would empty on the way.
+        var allLiked by remember { mutableStateOf(false) }
+        if (selecting) allLiked = picked.all { it in liked }
+        val motion = MaterialTheme.motionScheme
+        Scaffold(topBar = {
+            TopAppBar(
+                { Text(if (selecting) "${picked.size}" else PhotoSpots[at].label) },
+                navigationIcon = { if (selecting) Act(R.drawable.sym_close, "Clear selection") { picked.clear() } else BackButton() },
+            )
+        }) { inner ->
+            Box(Modifier.fillMaxSize().padding(top = inner.calculateTopPadding()).clipToBounds()) {
+                // The bar still takes taps on its way out.
+                FloatingTabBarLayout(visible = !selecting, tabs = { PhotoTabs(at) { if (!selecting) at = it } }) {
+                    PhotosPage(at, scroll = true) { LazyVerticalGrid(
+                        Thumbs, Modifier.fillMaxSize(), grid, contentPadding = PaddingValues(bottom = LocalNavBar.current),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        items((0..39).filter { it !in gone }, key = { it }) {
+                            Box(Modifier.animateItem()) { PickPhoto(it, it in picked) { if (!picked.remove(it)) picked += it } }
+                        }
+                    } }
+                }
+                AnimatedVisibility(
+                    selecting, Modifier.align(Alignment.BottomCenter), label = "actions",
+                    enter = slideInVertically(motion.defaultSpatialSpec()) { it }, exit = slideOutVertically(motion.defaultSpatialSpec()) { it },
+                ) {
+                    HorizontalFloatingToolbar(
+                        true, Modifier.padding(bottom = LocalNavBar.current).padding(12.dp),
+                        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(), expandedShadowElevation = 3.dp,
+                    ) {
+                        Act(if (allLiked) R.drawable.sym_favorite_fill else R.drawable.sym_favorite, "Favorite") { if (allLiked) liked -= picked else liked += picked.filter { it !in liked } }
+                        Act(R.drawable.sym_delete, "Delete") { gone += picked; picked.clear() }
+                    }
+                }
+            }
+        }
+        // After the overlay's own, so it comes first.
+        BackHandler(selecting || at != 0) { if (selecting) picked.clear() else at = 0 }
+    }
+}
+
+/** Built from the parts above, the way apps do it. */
+val NavigationComposites = listOf(FloatingTabs)
