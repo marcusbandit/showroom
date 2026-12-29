@@ -3,6 +3,7 @@ package com.marcusrosado.showroom.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.PredictiveBackHandler
@@ -21,6 +22,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -30,7 +32,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -57,10 +58,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +86,7 @@ import com.marcusrosado.showroom.R
 import com.marcusrosado.showroom.Specimen
 import com.marcusrosado.showroom.TileScope
 import com.marcusrosado.showroom.data.People
+import kotlin.math.ceil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -103,7 +105,7 @@ const val Photos = 2
 /** What the app has, how to hand it to an agent, and what photos are for before Android asks about them. */
 @Composable
 fun Intro(
-    people: People, seam: Seam?, start: Int, first: Boolean, arrived: () -> Boolean, onCopy: (Element, Specimen) -> Unit, onDone: () -> Unit,
+    people: People, seam: Seam?, start: Int, first: Boolean, onCopy: (Element, Specimen) -> Unit, onDone: () -> Unit,
 ) {
     val leave = LocalBack.current ?: {}
     val done = { onDone(); leave() }
@@ -128,11 +130,19 @@ fun Intro(
     val context = LocalContext.current
     var shut by rememberSaveable { mutableStateOf(false) }
     var allowed by remember { mutableStateOf(people.allowed) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        people.refresh()
-        allowed = people.allowed
-        // Android has stopped showing its question, so only its settings can help.
-        shut = !allowed && People.Permissions.none { activity?.shouldShowRequestPermissionRationale(it) == true }
+    fun refusedOnce() = People.Permissions.any { activity?.shouldShowRequestPermissionRationale(it) == true }
+    // When Android was asked, and whether it had been refused once by then.
+    val asked = remember { longArrayOf(0L, 0L) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+        // Empty when a question was up already.
+        if (answers.isNotEmpty()) {
+            people.refresh()
+            allowed = people.allowed
+            // Refused for good, now or long ago, when Android answers by itself. Only its settings help then.
+            // Someone who closed the question without an answer can be asked again.
+            val byItself = SystemClock.uptimeMillis() - asked[0] < 500
+            shut = !allowed && !refusedOnce() && (asked[1] == 1L || byItself)
+        }
     }
     LifecycleResumeEffect(people) {
         allowed = people.allowed
@@ -157,7 +167,7 @@ fun Intro(
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) {
                 AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "words") { p ->
                     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-                        if (p == Welcome) Logo(Modifier.size(72.dp), arrived())
+                        if (p == Welcome) Logo(Modifier.size(72.dp))
                         Text(
                             when (p) {
                                 Welcome -> "All of Material 3 Expressive"
@@ -186,7 +196,11 @@ fun Intro(
                             shut -> context.startActivity(
                                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
                             )
-                            else -> ask.launch(People.Permissions)
+                            else -> {
+                                asked[0] = SystemClock.uptimeMillis()
+                                asked[1] = if (refusedOnce()) 1L else 0L
+                                ask.launch(People.Permissions)
+                            }
                         }
                     },
                     shapes = ButtonDefaults.shapesFor(height),
@@ -218,7 +232,7 @@ fun Intro(
 
 @Composable
 private fun PhotoWords(people: People, allowed: Boolean) {
-    val looking by people.looking.collectAsStateWithLifecycle()
+    val scan by people.looking.collectAsStateWithLifecycle()
     val found = LocalPeople.current.isNotEmpty()
     when {
         !allowed -> Text(
@@ -226,7 +240,7 @@ private fun PhotoWords(people: People, allowed: Boolean) {
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
         )
         found -> Unit
-        looking -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        scan != null -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             LoadingIndicator(Modifier.size(32.dp))
             Text("Looking for faces", style = MaterialTheme.typography.bodyLarge)
         }
@@ -239,6 +253,9 @@ private val WallTiles = listOf(
     "material-shapes", "navigation-bar", "chip", "time-picker",
 )
 
+private val WallTile = 140.dp
+private val WallGap = 8.dp
+
 /** Tiles from all over the app, running past both edges. */
 @Composable
 private fun Wall() {
@@ -250,31 +267,34 @@ private fun Wall() {
         }
     }
     val tiles = remember { WallTiles.mapNotNull { Catalog.byId[it] } }
-    Layout(
-        modifier = Modifier.fillMaxSize().clipToBounds().clearAndSetSemantics { },
-        content = {
-            tiles.forEachIndexed { i, element ->
-                val own = remember(i) { derivedStateOf { (beat.intValue + i * 2) / 5 } }
-                val scope = remember(own) { TileScope(own) }
-                Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, border = MaterialTheme.colorScheme.edge) {
-                    Deaf(Modifier.fillMaxSize().consumeWindowInsets(WindowInsets(1000.dp, 1000.dp, 1000.dp, 1000.dp))) { element.tile(scope) }
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().clearAndSetSemantics { }) {
+        // As many as fit, so a wide pane gets more of them and not wider ones.
+        val columns = (maxWidth / 172.dp).toInt().coerceIn(2, 4)
+        // Every other column hangs half a tile lower.
+        val rows = ceil((maxHeight + WallTile / 2 + WallGap) / (WallTile + WallGap)).toInt().coerceAtLeast(1)
+        Layout(
+            modifier = Modifier.fillMaxSize(),
+            content = {
+                repeat(columns * rows) { i ->
+                    val own = remember(i) { derivedStateOf { (beat.intValue + i * 2) / 5 } }
+                    val scope = remember(own) { TileScope(own) }
+                    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, border = MaterialTheme.colorScheme.edge) {
+                        Deaf(Modifier.fillMaxSize().consumeWindowInsets(WindowInsets(1000.dp, 1000.dp, 1000.dp, 1000.dp))) { tiles[i % tiles.size].tile(scope) }
+                    }
                 }
-            }
-        },
-    ) { measurables, constraints ->
-        val gap = 8.dp.roundToPx()
-        val height = 140.dp.roundToPx()
-        // As many columns as fit, so a wide pane gets more of them and not wider ones.
-        val columns = (constraints.maxWidth / 172.dp.roundToPx()).coerceIn(2, 4)
-        val width = (constraints.maxWidth - gap * (columns + 1)) / columns
-        val placeables = measurables.map { it.measure(Constraints.fixed(width, height)) }
-        val perColumn = (placeables.size + columns - 1) / columns
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            placeables.forEachIndexed { i, tile ->
-                val column = i % columns
-                val full = perColumn * (height + gap) - gap
-                val top = (constraints.maxHeight - full) / 2 + (if (column % 2 == 0) -height / 4 else height / 4)
-                tile.place(gap + column * (width + gap), top + i / columns * (height + gap))
+            },
+        ) { measurables, constraints ->
+            val gap = WallGap.roundToPx()
+            val height = WallTile.roundToPx()
+            val width = (constraints.maxWidth - gap * (columns + 1)) / columns
+            val placeables = measurables.map { it.measure(Constraints.fixed(width.coerceAtLeast(0), height)) }
+            val full = rows * (height + gap) - gap
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                placeables.forEachIndexed { i, tile ->
+                    val column = i % columns
+                    val top = (constraints.maxHeight - full) / 2 + (if (column % 2 == 0) -height / 4 else height / 4)
+                    tile.place(gap + column * (width + gap), top + i / columns * (height + gap))
+                }
             }
         }
     }
@@ -291,7 +311,7 @@ private fun Try(onCopy: (Element, Specimen) -> Unit) {
         Modifier.fillMaxSize().windowInsetsPadding(PictureInsets).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         Arrangement.spacedBy(24.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
-        Stage(specimen, Modifier.widthIn(max = 480.dp), { 0f }, {}) { held = true; onCopy(element, specimen) }
+        Stage(specimen, Modifier.widthIn(max = 480.dp), { 0f }, {}, deaf = true) { held = true; onCopy(element, specimen) }
         Surface(
             Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(start = 40.dp), RoundedCornerShape(28.dp, 28.dp, 6.dp, 28.dp),
             MaterialTheme.colorScheme.primaryContainer,
@@ -319,31 +339,38 @@ private val FaceShapes = listOf(
 
 /** Drawn figures, that turn into people as soon as there are any. */
 @Composable
-private fun Faces() = Crossfade(LocalPeople.current.isNotEmpty(), Modifier.fillMaxSize(), label = "faces") {
-    key(it) {
-        Layout(
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(PictureInsets).padding(24.dp),
-            content = { FaceShapes.forEachIndexed { i, shape -> PersonPhoto(i, Modifier.aspectRatio(1f).clip(shape.toShape()), zoom = 0.7f) } },
-        ) { measurables, constraints ->
-            val gap = 12.dp.roundToPx()
-            // Two by three or three by two, whichever makes them larger.
-            val upright = minOf((constraints.maxWidth - gap) / 2, (constraints.maxHeight - gap * 2) / 3)
-            val lying = minOf((constraints.maxWidth - gap * 2) / 3, (constraints.maxHeight - gap) / 2)
-            val side = maxOf(upright, lying).coerceIn(0, 180.dp.roundToPx())
-            val columns = if (upright >= lying) 2 else 3
-            val rows = 6 / columns
-            val left = (constraints.maxWidth - side * columns - gap * (columns - 1)) / 2
-            val top = (constraints.maxHeight - side * rows - gap * (rows - 1)) / 2
-            val faces = measurables.map { m -> m.measure(Constraints.fixed(side, side)) }
-            layout(constraints.maxWidth, constraints.maxHeight) {
-                faces.forEachIndexed { i, face -> face.place(left + i % columns * (side + gap), top + i / columns * (side + gap)) }
-            }
+private fun Faces() {
+    val people = LocalPeople.current
+    Crossfade(people.isNotEmpty(), Modifier.fillMaxSize(), label = "faces") { found ->
+        // Those on their way out stay the figures they were.
+        CompositionLocalProvider(LocalPeople provides if (found) people else emptyList()) { FaceGrid() }
+    }
+}
+
+@Composable
+private fun FaceGrid() {
+    Layout(
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(PictureInsets).padding(24.dp),
+        content = { FaceShapes.forEachIndexed { i, shape -> PersonPhoto(i, Modifier.aspectRatio(1f).clip(shape.toShape()), zoom = 0.7f) } },
+    ) { measurables, constraints ->
+        val gap = 12.dp.roundToPx()
+        // Two by three or three by two, whichever makes them larger.
+        val upright = minOf((constraints.maxWidth - gap) / 2, (constraints.maxHeight - gap * 2) / 3)
+        val lying = minOf((constraints.maxWidth - gap * 2) / 3, (constraints.maxHeight - gap) / 2)
+        val side = maxOf(upright, lying).coerceIn(0, 180.dp.roundToPx())
+        val columns = if (upright >= lying) 2 else 3
+        val rows = 6 / columns
+        val left = (constraints.maxWidth - side * columns - gap * (columns - 1)) / 2
+        val top = (constraints.maxHeight - side * rows - gap * (rows - 1)) / 2
+        val faces = measurables.map { m -> m.measure(Constraints.fixed(side, side)) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            faces.forEachIndexed { i, face -> face.place(left + i % columns * (side + gap), top + i / columns * (side + gap)) }
         }
     }
 }
 
 /** What the picture itself runs under, and what is to be touched or looked at in it does not. */
-private val PictureInsets @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)
+private val PictureInsets @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Right)
 
 /**
  * The same four parts at every size and bend. Upright the picture stands over the words. On a wide

@@ -34,17 +34,24 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.marcusrosado.showroom.R
+import com.marcusrosado.showroom.data.People
 import com.marcusrosado.showroom.data.Updates
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun About(updates: Updates, seam: Seam?, photos: Boolean, onIntro: (Int) -> Unit, onDismiss: () -> Unit) {
+fun About(updates: Updates, seam: Seam?, people: People, onIntro: (Int) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val links = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
+    var photos by remember { mutableStateOf(people.allowed) }
+    LifecycleResumeEffect(people) {
+        photos = people.allowed
+        onPauseOrDispose { }
+    }
     val check: () -> Unit = {
         if (!checking) scope.launch {
             checking = true
@@ -109,13 +116,13 @@ fun About(updates: Updates, seam: Seam?, photos: Boolean, onIntro: (Int) -> Unit
     }
 }
 
-/** The logo putting itself together, once when it appears, and again on every tap and whenever [again] changes. */
+/** The logo putting itself together, once when it appears, and again on every tap. */
 @Composable
-internal fun Logo(modifier: Modifier, again: Any? = null) {
+internal fun Logo(modifier: Modifier) {
     var plays by remember { mutableIntStateOf(0) }
     val image = AnimatedImageVector.animatedVectorResource(R.drawable.logo_in)
     Box(modifier.pointerInput(Unit) { detectTapGestures { plays++ } }, Alignment.Center) {
-        key(plays, again) {
+        key(plays) {
             var end by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { end = true }
             // A third of the drawing is margin, as in every launcher icon.

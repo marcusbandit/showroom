@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -204,7 +205,7 @@ private fun Opened(specimen: Specimen, origin: Rect?, onClosed: () -> Unit) = Ov
 }
 
 @Composable
-internal fun Stage(specimen: Specimen, modifier: Modifier, glow: () -> Float, onOpen: (LayoutCoordinates) -> Unit, onCopy: () -> Unit) {
+internal fun Stage(specimen: Specimen, modifier: Modifier, glow: () -> Float, onOpen: (LayoutCoordinates) -> Unit, deaf: Boolean = false, onCopy: () -> Unit) {
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val open = { place[0]?.let(onOpen); Unit }
     Column(modifier.widthIn(max = 720.dp).fillMaxWidth().holdToCopy(onCopy)) {
@@ -240,7 +241,11 @@ internal fun Stage(specimen: Specimen, modifier: Modifier, glow: () -> Float, on
                         Deaf(Modifier.fillMaxSize().clipToBounds().consumeWindowInsets(WindowInsets(1000.dp, 1000.dp, 1000.dp, 1000.dp)), specimen.content)
                     }
                 }
-            } else Example(specimen)
+            } else Box {
+                Example(specimen)
+                // A touch lands on the topmost sibling only, and this one leaves it to the stage.
+                if (deaf) Box(Modifier.matchParentSize().pointerInput(Unit) { })
+            }
         }
     }
 }

@@ -2,8 +2,6 @@ package com.marcusrosado.showroom.ui
 
 import android.app.UiModeManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,7 +34,6 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
@@ -53,8 +50,6 @@ import com.marcusrosado.showroom.data.Brightness
 import com.marcusrosado.showroom.data.ColorStore
 import com.marcusrosado.showroom.data.People
 import com.marcusrosado.showroom.data.Updates
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** How the browser shows a tab. */
 enum class Look { Gallery, List }
@@ -64,7 +59,7 @@ data class Pick(val element: Element, val specimen: String? = null, val from: Re
 
 @Composable
 fun App(
-    colors: ColorStore, people: People, updates: Updates, intro: IntroStore, wanted: String?, arrived: () -> Boolean, onOpened: () -> Unit,
+    colors: ColorStore, people: People, updates: Updates, intro: IntroStore, wanted: String?, onOpened: () -> Unit,
 ) {
     val choice by colors.choice.collectAsStateWithLifecycle()
     val shots by people.shots.collectAsStateWithLifecycle()
@@ -90,7 +85,7 @@ fun App(
     ShowroomTheme(choice) {
         CompositionLocalProvider(LocalPeople provides shots) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.page) {
-                Rooms(colors, people, updates, intro, wanted, arrived, onOpened)
+                Rooms(colors, people, updates, intro, wanted, onOpened)
             }
         }
     }
@@ -114,7 +109,7 @@ private fun tabNamed(name: String): Tab? = Tab.entries.firstOrNull { it.name == 
 
 @Composable
 private fun Rooms(
-    colors: ColorStore, people: People, updates: Updates, intro: IntroStore, wanted: String?, arrived: () -> Boolean, onOpened: () -> Unit,
+    colors: ColorStore, people: People, updates: Updates, intro: IntroStore, wanted: String?, onOpened: () -> Unit,
 ) {
     val plan = rememberPlan()
     var tab by rememberSaveable(saver = TabSaver) { mutableStateOf(Tab.Controls) }
@@ -126,6 +121,16 @@ private fun Rooms(
     val first = rememberSaveable { !intro.seen && wanted == null }
     // The page the intro was opened at, while it is.
     var introduced by rememberSaveable { mutableStateOf(if (first) 0 else null) }
+    remember {
+        // An update can bring the intro to an app that was left somewhere, and back would go through that first.
+        if (first && introduced != null) {
+            tab = Tab.Controls
+            open = false
+            coloring = false
+            about = false
+        }
+        true
+    }
     val copy = rememberCopy(updates.version)
     val offer by updates.offer.collectAsStateWithLifecycle()
     val picks = rememberSaveable(saver = PicksSaver) { mutableStateMapOf() }
@@ -150,7 +155,10 @@ private fun Rooms(
     }
 
     LaunchedEffect(wanted) {
-        Catalog.byId[wanted ?: return@LaunchedEffect]?.let { pick(Pick(it)) }
+        Catalog.byId[wanted ?: return@LaunchedEffect]?.let {
+            introduced = null
+            pick(Pick(it))
+        }
         onOpened()
     }
 
@@ -259,13 +267,13 @@ private fun Rooms(
 
     if (coloring) ColorSheet(colors, plan.seam, onDismiss = { coloring = false })
     if (about) About(
-        updates, plan.seam, photos = people.allowed,
+        updates, plan.seam, people,
         onIntro = { about = false; introduced = it }, onDismiss = { about = false },
     )
     introduced?.let { start ->
         val opening = remember { first && !intro.seen }
         Overlay(origin = null, onClosed = { introduced = null }, first = opening, color = MaterialTheme.colorScheme.page) {
-            Intro(people, plan.seam, start, opening, arrived, onCopy = copy, onDone = intro::done)
+            Intro(people, plan.seam, start, opening, onCopy = copy, onDone = intro::done)
         }
     }
 
