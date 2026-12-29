@@ -29,6 +29,8 @@ class Specimen(
     val ownBar: Boolean = false,
     /** A setting or a rarer form. The page keeps it closed under the others until it is tapped. */
     val extra: Boolean = false,
+    /** Its place among all of the element's, as they were written. */
+    val index: Int,
     val content: @Composable BoxScope.() -> Unit,
 )
 
@@ -58,6 +60,15 @@ class Element(
     val id: String = name.lowercase().replace(' ', '-')
 }
 
+/** The file with everything [specimen] is made of, for an agent to read. scripts/examples.sh writes them all. */
+fun Element.file(specimen: Specimen): String = "examples/$id/${specimen.name.replace(Regex("[^A-Za-z0-9.]+"), "-")}.kt"
+
+/** Stands for [specimen] in a message such as "Please use ... where the light rail is". */
+fun Element.reference(specimen: Specimen, version: String): String {
+    val what = if (specimen.name == name) "Showroom\u2019s $name" else "the \"${specimen.name}\" example of Showroom\u2019s $name"
+    return "$what (https://raw.githubusercontent.com/marcusbandit/showroom/v$version/${file(specimen)})"
+}
+
 class Section(
     val name: String,
     val tab: Tab,
@@ -79,7 +90,7 @@ class Specimens {
         raised: Boolean = false,
         content: @Composable BoxScope.() -> Unit,
     ) {
-        all += Specimen(name, bleed, raised, also.toList(), content = content)
+        all += Specimen(name, bleed, raised, also.toList(), index = all.size, content = content)
     }
 
     /**
@@ -92,7 +103,7 @@ class Specimens {
         ownBar: Boolean = false,
         content: @Composable BoxScope.() -> Unit,
     ) {
-        all += Specimen(name, bleed = true, raised = false, also = also.toList(), screen = true, ownBar = ownBar, content = content)
+        all += Specimen(name, bleed = true, raised = false, also = also.toList(), screen = true, ownBar = ownBar, index = all.size, content = content)
     }
 
     /** A [specimen] that waits closed until someone wants it: sizes, colour overrides, disabled states. */
@@ -103,7 +114,7 @@ class Specimens {
         raised: Boolean = false,
         content: @Composable BoxScope.() -> Unit,
     ) {
-        all += Specimen(name, bleed, raised, also.toList(), extra = true, content = content)
+        all += Specimen(name, bleed, raised, also.toList(), extra = true, index = all.size, content = content)
     }
 
     /** A [screen] the page only names. A tap opens it over the whole pane. */
@@ -113,7 +124,7 @@ class Specimens {
         ownBar: Boolean = false,
         content: @Composable BoxScope.() -> Unit,
     ) {
-        all += Specimen(name, bleed = true, raised = false, also = also.toList(), screen = true, ownBar = ownBar, extra = true, content = content)
+        all += Specimen(name, bleed = true, raised = false, also = also.toList(), screen = true, ownBar = ownBar, extra = true, index = all.size, content = content)
     }
 }
 

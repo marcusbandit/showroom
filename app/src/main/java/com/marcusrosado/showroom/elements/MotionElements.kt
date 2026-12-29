@@ -89,6 +89,7 @@ import com.marcusrosado.showroom.ui.LocalNavBar
 import com.marcusrosado.showroom.ui.MiniScreen
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Stack
+import com.marcusrosado.showroom.ui.keepsTouch
 import com.marcusrosado.showroom.ui.Sym
 import com.marcusrosado.showroom.ui.Tag
 import com.marcusrosado.showroom.ui.quietClick
@@ -452,6 +453,7 @@ private fun BezierLab() {
             Modifier.fillMaxWidth().height(300.dp).pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    down.consume()
                     val side = 220.dp.toPx()
                     val left = (size.width - side) / 2
                     val low = (size.height + side) / 2
@@ -459,7 +461,6 @@ private fun BezierLab() {
                     fun Offset.px() = Offset(left + x * side, low - y * side)
                     val first = (down.position - a.px()).getDistance() < (down.position - b.px()).getDistance()
                     if (minOf((down.position - a.px()).getDistance(), (down.position - b.px()).getDistance()) > 40.dp.toPx()) return@awaitEachGesture
-                    down.consume()
                     drag(down.id) {
                         val to = it.position.unit().let { p -> Offset(p.x.coerceIn(0f, 1f), p.y.coerceIn(-0.15f, 1.15f)) }
                         if (first) a = to else b = to
@@ -602,7 +603,7 @@ private fun ThrownCard() {
                 shadowElevation = (3f + lift * 14f).dp.toPx()
                 shape = RoundedCornerShape(28.dp)
                 clip = true
-            }.size(card.width, card.height).pointerInput(stops) {
+            }.size(card.width, card.height).keepsTouch().pointerInput(stops) {
                 val speed = VelocityTracker()
                 var at = Offset.Zero
                 fun land(v: Velocity) {
@@ -726,7 +727,7 @@ private fun AnchoredCard() {
             PersonPhoto(
                 5,
                 Modifier.graphicsLayer { translationX = at() }.size(height)
-                    .anchoredDraggable(state, Orientation.Horizontal).padding(6.dp).cut(trail),
+                    .keepsTouch().anchoredDraggable(state, Orientation.Horizontal).padding(6.dp).cut(trail),
                 zoom = 0.7f, contentDescription = name(5),
             )
         }
@@ -761,7 +762,7 @@ private fun CardStack() {
                             shape = RoundedCornerShape(32.dp)
                             clip = true
                         }
-                        .pointerInput(depth == 0) {
+                        .keepsTouch().pointerInput(depth == 0) {
                             if (depth != 0) return@pointerInput
                             val speed = VelocityTracker()
                             var at = 0f
@@ -1667,7 +1668,7 @@ private fun LivingList() {
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         Box(
-                            Modifier.size(48.dp).pointerInput(person) {
+                            Modifier.size(48.dp).keepsTouch().pointerInput(person) {
                                 detectDragGestures(
                                     onDragStart = {
                                         landing?.cancel()

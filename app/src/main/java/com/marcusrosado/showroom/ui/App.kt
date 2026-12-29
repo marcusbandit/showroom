@@ -127,6 +127,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
     var look by rememberSaveable { mutableStateOf(Look.Gallery) }
     var coloring by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable { mutableStateOf(false) }
+    val copy = rememberCopy(updates.version)
     val offer by updates.offer.collectAsStateWithLifecycle()
     val picks = rememberSaveable(saver = PicksSaver) { mutableStateMapOf() }
     // A page left open in a tab that an update took away has nothing to go back to.
@@ -249,6 +250,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
                             visit = visit.takeIf { element == shown },
                             onColors = { coloring = true },
                             onPick = { pick(Pick(it)) },
+                            onCopy = { copy(element, it) },
                         )
                     }
                 }

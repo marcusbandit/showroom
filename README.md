@@ -5,11 +5,21 @@
 Every Material 3 Expressive element for Android, live, in one app. It does nothing useful.
 
 - Controls, layout, motion and style, each in sections, as a gallery of moving tiles or as a list
+- Hold any example to copy it for a message to your coding agent
 - Search over every element and every library name on their pages
 - Colours from the wallpaper, a seed, or a photo, with every palette style and contrast
 
 A unit test holds the app to the claim: it fails when a public composable of `material3`, or one of the
 35 `MaterialShapes`, is not shown anywhere.
+
+## For agents
+
+What a hold copies reads as part of a sentence: "Please use *the "Four tabs" example of Showroom’s Floating tab bar
+(link)* where the light rail is." The link leads to a file in `examples/` with all the code of that one example, at the
+version of the app it was copied from.
+
+The files are written by `scripts/examples.sh` from the source of the app. A test fails when they are out of date, and CI
+compiles them.
 
 ## Pictures
 
@@ -36,6 +46,7 @@ scripts/emulator.sh       # boot it, headless
 scripts/run.sh            # build, install, launch
 scripts/fold.sh fold      # fold, unfold, state
 scripts/shot.sh name      # screenshot into captures/
+scripts/examples.sh       # write examples/ again after changing an element
 scripts/symbols.sh        # fetch the Material Symbols the code refers to
 ```
 

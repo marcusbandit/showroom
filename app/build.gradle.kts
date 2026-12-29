@@ -13,8 +13,8 @@ android {
         applicationId = "com.marcusrosado.showroom"
         minSdk = 33
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.7.1"
+        versionCode = 11
+        versionName = "1.8.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
@@ -55,6 +55,15 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+}
+
+// The examples written out for agents. They are only compiled to see that they do.
+if (providers.gradleProperty("examples").isPresent) {
+    android.sourceSets.getByName("debug").kotlin.directories.add("../examples")
+}
+tasks.withType<Test>().configureEach {
+    // SourceTest reads all of these, down to the comments.
+    inputs.files(rootProject.files("examples", "app/src/main/java", "gradle/libs.versions.toml")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 dependencies {
