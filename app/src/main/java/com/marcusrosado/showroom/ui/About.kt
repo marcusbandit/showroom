@@ -34,17 +34,24 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.marcusrosado.showroom.R
+import com.marcusrosado.showroom.data.People
 import com.marcusrosado.showroom.data.Updates
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun About(updates: Updates, seam: Seam?, onDismiss: () -> Unit) {
+fun About(updates: Updates, seam: Seam?, people: People, onIntro: (Int) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val links = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
+    var photos by remember { mutableStateOf(people.allowed) }
+    LifecycleResumeEffect(people) {
+        photos = people.allowed
+        onPauseOrDispose { }
+    }
     val check: () -> Unit = {
         if (!checking) scope.launch {
             checking = true
@@ -73,32 +80,45 @@ fun About(updates: Updates, seam: Seam?, onDismiss: () -> Unit) {
         }
         Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             val colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
+            val count = if (photos) 4 else 5
             SegmentedListItem(
                 onClick = check,
-                shapes = ListItemDefaults.segmentedShapes(0, 3),
+                shapes = ListItemDefaults.segmentedShapes(0, count),
                 colors = colors,
                 leadingContent = { Sym(R.drawable.sym_update) },
                 trailingContent = if (checking) ({ CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp) }) else null,
             ) { Text("Check for updates") }
             SegmentedListItem(
                 onClick = { links.openUri("${Updates.Repo}/releases/tag/v${updates.version}") },
-                shapes = ListItemDefaults.segmentedShapes(1, 3),
+                shapes = ListItemDefaults.segmentedShapes(1, count),
                 colors = colors,
                 leadingContent = { Sym(R.drawable.sym_new_releases) },
             ) { Text("What\u2019s new") }
             SegmentedListItem(
                 onClick = { links.openUri(Updates.Repo) },
-                shapes = ListItemDefaults.segmentedShapes(2, 3),
+                shapes = ListItemDefaults.segmentedShapes(2, count),
                 colors = colors,
                 leadingContent = { Sym(R.drawable.sym_code) },
             ) { Text("GitHub") }
+            SegmentedListItem(
+                onClick = { onIntro(0) },
+                shapes = ListItemDefaults.segmentedShapes(3, count),
+                colors = colors,
+                leadingContent = { Sym(R.drawable.sym_play_arrow_fill) },
+            ) { Text("Show intro") }
+            if (!photos) SegmentedListItem(
+                onClick = { onIntro(Photos) },
+                shapes = ListItemDefaults.segmentedShapes(4, count),
+                colors = colors,
+                leadingContent = { Sym(R.drawable.sym_photo_library) },
+            ) { Text("Use your photos") }
         }
     }
 }
 
-/** The logo putting itself together, once when it appears and again on every tap. */
+/** The logo putting itself together, once when it appears, and again on every tap. */
 @Composable
-private fun Logo(modifier: Modifier) {
+internal fun Logo(modifier: Modifier) {
     var plays by remember { mutableIntStateOf(0) }
     val image = AnimatedImageVector.animatedVectorResource(R.drawable.logo_in)
     Box(modifier.pointerInput(Unit) { detectTapGestures { plays++ } }, Alignment.Center) {

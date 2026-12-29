@@ -25,7 +25,8 @@ compiles them.
 
 Where an element needs a picture, the app takes one of a person from the phone's own gallery. It looks
 through the newest photos with a face detector that runs inside the app, and crops to the face it found.
-Without access to the photos it draws a plain figure instead.
+Without access to the photos it draws a plain figure instead. The intro on the first launch asks for that access, and
+About opens it again.
 
 Nothing it sees leaves the phone. The app uses the network for one thing: asking GitHub for a newer
 version. The face detector's library would report its use to Google, so the manifest takes out the part

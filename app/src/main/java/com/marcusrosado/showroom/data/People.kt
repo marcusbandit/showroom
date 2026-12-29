@@ -37,21 +37,24 @@ class People(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cache = File(context.noBackupFilesDir, "people.csv")
     private val state = MutableStateFlow<List<Shot>>(emptyList())
-    private var job: Job? = null
+    private val running = MutableStateFlow<Job?>(null)
 
     val shots: StateFlow<List<Shot>> = state.asStateFlow()
+
+    /** Going through the gallery, or null while it is not. */
+    val looking: StateFlow<Job?> = running.asStateFlow()
 
     val allowed: Boolean
         get() = Permissions.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
     /** Reads the gallery again. Safe to call at every start and after every permission change. */
     fun refresh() {
-        if (job?.isActive == true) return
+        if (running.value?.isActive == true) return
         if (!allowed) {
             state.value = emptyList()
             return
         }
-        job = scope.launch {
+        val job = scope.launch {
             val known = readCache()
             val pictures = newestPictures()
             val ids = pictures.mapTo(HashSet()) { it.id }
@@ -59,6 +62,9 @@ class People(private val context: Context) {
             state.value = known.values.filterNotNull().filter { it.id in ids }.spread()
             scan(pictures, known)
         }
+        running.value = job
+        // By then the next one may be on its way.
+        job.invokeOnCompletion { running.compareAndSet(job, null) }
     }
 
     private class Picture(val id: Long, val takenAt: Long)

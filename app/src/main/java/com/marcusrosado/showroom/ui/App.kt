@@ -2,8 +2,6 @@ package com.marcusrosado.showroom.ui
 
 import android.app.UiModeManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,7 +34,6 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
@@ -53,8 +50,6 @@ import com.marcusrosado.showroom.data.Brightness
 import com.marcusrosado.showroom.data.ColorStore
 import com.marcusrosado.showroom.data.People
 import com.marcusrosado.showroom.data.Updates
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** How the browser shows a tab. */
 enum class Look { Gallery, List }
@@ -63,27 +58,18 @@ enum class Look { Gallery, List }
 data class Pick(val element: Element, val specimen: String? = null, val from: Rect? = null)
 
 @Composable
-fun App(colors: ColorStore, people: People, updates: Updates, wanted: String?, arrived: () -> Boolean, onOpened: () -> Unit) {
+fun App(
+    colors: ColorStore, people: People, updates: Updates, intro: IntroStore, wanted: String?, onOpened: () -> Unit,
+) {
     val choice by colors.choice.collectAsStateWithLifecycle()
     val shots by people.shots.collectAsStateWithLifecycle()
 
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { people.refresh() }
     LifecycleResumeEffect(people) {
         people.refresh()
         onPauseOrDispose { }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(updates, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { updates.keepLooking() } }
-    var asked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!asked && !people.allowed) {
-            // Not over the logo. Android does not always show one, so this does not wait forever.
-            withTimeoutOrNull(3000) { snapshotFlow(arrived).first { it } }
-            ask.launch(People.Permissions)
-        }
-        asked = true
-    }
-
     // The logo comes before any of this code, in the brightness Android knows of.
     val context = LocalContext.current
     LaunchedEffect(choice.brightness) {
@@ -98,7 +84,9 @@ fun App(colors: ColorStore, people: People, updates: Updates, wanted: String?, a
 
     ShowroomTheme(choice) {
         CompositionLocalProvider(LocalPeople provides shots) {
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.page) { Rooms(colors, updates, wanted, onOpened) }
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.page) {
+                Rooms(colors, people, updates, intro, wanted, onOpened)
+            }
         }
     }
 }
@@ -120,13 +108,29 @@ private val TabSaver: Saver<MutableState<Tab>, String> = Saver(
 private fun tabNamed(name: String): Tab? = Tab.entries.firstOrNull { it.name == name }
 
 @Composable
-private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpened: () -> Unit) {
+private fun Rooms(
+    colors: ColorStore, people: People, updates: Updates, intro: IntroStore, wanted: String?, onOpened: () -> Unit,
+) {
     val plan = rememberPlan()
     var tab by rememberSaveable(saver = TabSaver) { mutableStateOf(Tab.Controls) }
     var open by rememberSaveable { mutableStateOf(false) }
     var look by rememberSaveable { mutableStateOf(Look.Gallery) }
     var coloring by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable { mutableStateOf(false) }
+    // Not over an element that something else asked for.
+    val first = rememberSaveable { !intro.seen && wanted == null }
+    // The page the intro was opened at, while it is.
+    var introduced by rememberSaveable { mutableStateOf(if (first) 0 else null) }
+    remember {
+        // An update can bring the intro to an app that was left somewhere, and back would go through that first.
+        if (first && introduced != null) {
+            tab = Tab.Controls
+            open = false
+            coloring = false
+            about = false
+        }
+        true
+    }
     val copy = rememberCopy(updates.version)
     val offer by updates.offer.collectAsStateWithLifecycle()
     val picks = rememberSaveable(saver = PicksSaver) { mutableStateMapOf() }
@@ -151,7 +155,10 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
     }
 
     LaunchedEffect(wanted) {
-        Catalog.byId[wanted ?: return@LaunchedEffect]?.let { pick(Pick(it)) }
+        Catalog.byId[wanted ?: return@LaunchedEffect]?.let {
+            introduced = null
+            pick(Pick(it))
+        }
         onOpened()
     }
 
@@ -218,7 +225,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
                         onLook = { look = it },
                         selected = if (plan.two) shown.id else null,
                         wide = plan.rail,
-                        covered = open && !plan.two,
+                        covered = (open && !plan.two) || introduced != null,
                         follow = follow,
                         onFollowed = { follow = null },
                         onPick = pick,
@@ -259,14 +266,23 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
     )
 
     if (coloring) ColorSheet(colors, plan.seam, onDismiss = { coloring = false })
-    if (about) About(updates, plan.seam, onDismiss = { about = false })
+    if (about) About(
+        updates, plan.seam, people,
+        onIntro = { about = false; introduced = it }, onDismiss = { about = false },
+    )
+    introduced?.let { start ->
+        val opening = remember { first && !intro.seen }
+        Overlay(origin = null, onClosed = { introduced = null }, first = opening, color = MaterialTheme.colorScheme.page) {
+            Intro(people, plan.seam, start, opening, onCopy = copy, onDone = intro::done)
+        }
+    }
 
     // A sheet has a window of its own, over the page an update opens.
     LaunchedEffect(offer?.release) { if (offer != null) { coloring = false; about = false } }
     // Skipping empties the offer at once, and the page still has to draw itself on its way out.
     var last by remember { mutableStateOf(offer) }
     if (offer != null) last = offer
-    last?.let { shownOffer ->
+    if (introduced == null) last?.let { shownOffer ->
         key(shownOffer.release.version) {
             Overlay(origin = null, onClosed = { updates.notNow(); last = null }) { UpdatePage(shownOffer, updates, plan.seam) }
         }

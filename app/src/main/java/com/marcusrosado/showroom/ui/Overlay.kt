@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
@@ -26,8 +27,15 @@ import kotlinx.coroutines.launch
  * [LocalBack] closes it, and [onClosed] is called once it is gone.
  */
 @Composable
-fun Overlay(origin: Rect?, onClosed: () -> Unit, content: @Composable () -> Unit) {
-    val shown = remember { Animatable(0f) }
+fun Overlay(
+    origin: Rect?,
+    onClosed: () -> Unit,
+    /** There from the first frame, with nothing behind it to go back to. */
+    first: Boolean = false,
+    color: Color = MaterialTheme.colorScheme.surface,
+    content: @Composable () -> Unit,
+) {
+    val shown = remember { Animatable(if (first) 1f else 0f) }
     var drift by remember { mutableFloatStateOf(0f) }
     var closing by remember { mutableStateOf(false) }
     val motion = MaterialTheme.motionScheme
@@ -37,7 +45,7 @@ fun Overlay(origin: Rect?, onClosed: () -> Unit, content: @Composable () -> Unit
         shown.animateTo(if (closing) 0f else 1f, if (closing) motion.fastSpatialSpec() else motion.defaultSpatialSpec())
         if (closing) closed()
     }
-    PredictiveBackHandler(enabled = !closing) { events ->
+    PredictiveBackHandler(enabled = !closing && !first) { events ->
         try {
             events.collect { e ->
                 shown.snapTo(1f - 0.14f * e.progress)
@@ -54,7 +62,7 @@ fun Overlay(origin: Rect?, onClosed: () -> Unit, content: @Composable () -> Unit
     CompositionLocalProvider(LocalBack provides { closing = true }) {
         Surface(
             Modifier.fillMaxSize().graphicsLayer { growFrom(origin, shown.value, drift) },
-            color = MaterialTheme.colorScheme.surface,
+            color = color,
             content = content,
         )
     }
