@@ -198,6 +198,7 @@ internal fun Modifier.cut(
 /** Follows a finger from the first touch, over the shapes, without giving the drag to the page. */
 internal suspend fun PointerInputScope.finger(move: (Offset?) -> Unit) = awaitEachGesture {
     val down = awaitFirstDown()
+    down.consume()
     move(down.position)
     drag(down.id) { it.consume(); move(it.position) }
     move(null)
@@ -209,6 +210,7 @@ internal suspend fun PointerInputScope.finger(move: (Offset?) -> Unit) = awaitEa
  */
 internal suspend fun PointerInputScope.fingerAcross(onMeant: () -> Unit = {}, move: (Offset?) -> Unit) = awaitEachGesture {
     val down = awaitFirstDown()
+    down.consume()
     move(down.position)
     var start: PointerInputChange? = null
     val decided = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
@@ -1099,6 +1101,7 @@ private fun TetheredShape() {
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
+                        down.consume()
                         var goal = place.value
                         drag(down.id) { change ->
                             goal += change.position - change.previousPosition
@@ -1405,6 +1408,7 @@ private fun Kaleidoscope() {
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    down.consume()
                     val middle = Offset(size.width / 2f, size.height / 2f)
                     fun angle(p: Offset) = atan2(p.y - middle.y, p.x - middle.x) * 180f / PI.toFloat()
                     var way = 0f

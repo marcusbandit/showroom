@@ -1,16 +1,14 @@
-package com.marcusrosado.showroom.data
+package com.marcusrosado.showroom
 
-import android.content.res.AssetManager
-
-/** The code of one example: what it is made of, and [file] to paste into another project. */
+/** The code of one example: what it is made of, and the whole [file] an agent reads. */
 class Code(val body: String, val parts: List<Part>, val file: String)
 
 /** Something the example calls that the app has written itself. */
 class Part(val name: String, val text: String)
 
 /**
- * Cuts the code of an example out of the source the app is built from, which the build puts in the
- * app's assets. So it is always the code that is running. [files] are the sources by name.
+ * Cuts the code of an example out of the source of the app, with all it needs of the app's own, so
+ * an agent finds everything in one short file. [files] are the sources by name.
  */
 class Source(files: Map<String, String>) {
     private val sources = files.map { (name, text) -> SourceFile(name, text) }
@@ -18,9 +16,10 @@ class Source(files: Map<String, String>) {
     private val facts = sample.all.first { it.name == "Sample" }.members()
     private val elements = sources.flatMap { it.elements() }.associateBy { it.name }
 
-    /** The example that was declared as number [index] of the [count] on the page of [element]. */
-    fun code(element: String, title: String, index: Int, count: Int): Code {
-        val page = elements.getValue(element)
+    fun code(element: Element, specimen: Specimen): Code {
+        val page = elements.getValue(element.name)
+        val index = specimen.index
+        val count = element.specimens.size
         val loop = page.sites.indexOfFirst { it.loop != null }
         // One call in a loop stands for all the examples that the others leave over.
         val turns = count - page.sites.size + 1
@@ -52,7 +51,7 @@ class Source(files: Map<String, String>) {
             parts += Part("Sample", "object Sample {\n$lines\n}")
         }
 
-        val name = title.split(Regex("[^A-Za-z0-9]+")).joinToString("") { it.replaceFirstChar(Char::uppercase) } + "Example"
+        val name = specimen.name.split(Regex("[^A-Za-z0-9]+")).joinToString("") { it.replaceFirstChar(Char::uppercase) } + "Example"
         // A few examples place themselves in the box around them.
         val outer = body.codeOnly().outermost()
         val inBox = BoxOnly.containsMatchIn(outer) || found.any { (part, text) -> "fun BoxScope.${part.name}(" in text && part.name in outer }
@@ -61,7 +60,15 @@ class Source(files: Map<String, String>) {
         val all = (listOf(example) + parts.map { it.text }).joinToString("\n\n")
         val imports = imports(all, listOf(page.file) + found.keys.map { it.file } + sample)
         val optIn = if (imports.any { ".adaptive." in it }) OptIn.dropLast(1) + ", ExperimentalMaterial3AdaptiveApi::class)" else OptIn
-        return Code(body, parts, "$optIn\n\n${imports.joinToString("\n")}\n\n$all\n")
+        val about = buildList {
+            add("${specimen.name}, from the ${element.name} page of Showroom: https://github.com/marcusbandit/showroom")
+            if ("R.drawable." in all) add("The icons are Material Symbols, as vector drawables in app/src/main/res/drawable there.")
+            if ("R.font." in all) add("The font is Google Sans Flex, in app/src/main/res/font there.")
+            if (parts.any { it.name == "PersonPhoto" }) add("PersonPhoto stands for a picture of the app's own.")
+            if (imports.any { "com.materialkolor" in it }) add("Needs the library com.materialkolor:material-kolor.")
+        }.joinToString("\n") { "// $it" }
+        val home = element.file(specimen).removeSuffix(".kt").split('/').joinToString(".") { p -> p.lowercase().filter { it.isLetterOrDigit() } }
+        return Code(body, parts, "$about\n\n$optIn\n\npackage $home\n\n${imports.joinToString("\n")}\n\n$all\n")
     }
 
     /** `Sample.actions[0]` reads better as the word it stands for. */
@@ -89,6 +96,7 @@ class Source(files: Map<String, String>) {
         val lines = (from.flatMap { it.imports } + Always).distinct().filter { line ->
             val last = line.substringAfterLast(' ').substringAfterLast('.')
             when {
+                line == "import com.marcusrosado.showroom.R" -> last in words
                 "com.marcusrosado" in line -> false
                 last == "*" -> true
                 last == "getValue" || last == "setValue" -> "by" in words
@@ -101,10 +109,6 @@ class Source(files: Map<String, String>) {
     }
 
     companion object {
-        fun read(assets: AssetManager): Source = Source(
-            assets.list("source").orEmpty().associateWith { name -> assets.open("source/$name").bufferedReader().use { it.readText() } },
-        )
-
         private val SampleUse = Regex("""\bSample\.(\w+)""")
         private val SampleItem = Regex("""\bSample\.(\w+)\[(\d+)]""")
         private val BoxOnly = Regex("""\.align\(|matchParentSize""")
@@ -279,7 +283,7 @@ private fun String.items(): List<String> {
 }
 
 /** What a character of Kotlin belongs to. */
-enum class Ink { Code, Text, Comment }
+private enum class Ink { Code, Text, Comment }
 
 /** The same text with only quotes for its strings and no comments. The code in a string's templates stays. */
 private fun String.codeOnly(): String {
@@ -288,7 +292,7 @@ private fun String.codeOnly(): String {
 }
 
 /** Tells the code from the strings and comments of [source], one entry for every character. */
-fun inks(source: String): Array<Ink> {
+private fun inks(source: String): Array<Ink> {
     val out = Array(source.length) { Ink.Code }
     var i = 0
     fun paint(until: Int, ink: Ink) {

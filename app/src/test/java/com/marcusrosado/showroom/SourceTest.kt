@@ -1,14 +1,12 @@
 package com.marcusrosado.showroom
 
-import com.marcusrosado.showroom.data.Code
-import com.marcusrosado.showroom.data.Source
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Holds the app to showing the code of every example. */
+/** Holds examples/, where agents read the code of an example, to what the app shows. */
 class SourceTest {
     private val home = File("src/main/java/com/marcusrosado/showroom")
     private val source = Source(
@@ -19,23 +17,37 @@ class SourceTest {
 
     private fun code(element: String, name: String): Code {
         val (e, s) = all.first { (e, s) -> e.name == element && s.name == name }
-        return source.code(e.name, s.name, s.index, e.specimens.size)
+        return source.code(e, s)
     }
 
     @Test
-    fun `every example has code, and none of the app's own is left out of it`() {
-        // scripts/check-code.sh compiles what lands here.
-        val out = File("build/examples").apply { deleteRecursively(); mkdirs() }
-        all.forEachIndexed { i, (e, s) ->
-            val code = source.code(e.name, s.name, s.index, e.specimens.size)
-            assertTrue("${e.name}, ${s.name}", code.body.isNotBlank())
-            assertFalse("${e.name}, ${s.name}", "com.marcusrosado" in code.file)
-            val names = code.parts.map { it.name to it.text }
-            assertEquals("${e.name}, ${s.name}", names.size, names.toSet().size)
-            out.resolve("Example$i.kt").writeText(
-                code.file.replaceFirst("\n\n", "\n\npackage examples.e$i\n\nimport com.marcusrosado.showroom.R\n"),
-            )
+    fun `every example is written out as it is now`() {
+        val files = all.associate { (e, s) -> e.file(s) to source.code(e, s) }
+        assertEquals("Two examples share a file", all.size, files.size)
+        for ((path, code) in files) {
+            assertTrue(path, code.body.isNotBlank())
+            assertEquals(path, code.parts.size, code.parts.distinctBy { it.name to it.text }.size)
         }
+        val folder = File("../examples")
+        if (System.getenv("WRITE_EXAMPLES") == "1") {
+            folder.deleteRecursively()
+            for ((path, code) in files) File("..", path).apply { parentFile!!.mkdirs() }.writeText(code.file)
+        }
+        val there = folder.walk().filter { it.isFile }.associate { it.relativeTo(File("..")).invariantSeparatorsPath to it.readText() }
+        val stale = files.filter { (path, code) -> there[path] != code.file }.keys + (there.keys - files.keys)
+        assertEquals("Run scripts/examples.sh", emptySet<String>(), stale)
+    }
+
+    @Test
+    fun `what a hold copies fits in a sentence`() {
+        val bar = Catalog.byId.getValue("floating-tab-bar")
+        assertEquals(
+            "the \"Four tabs\" example of Showroom\u2019s Floating tab bar " +
+                "(https://raw.githubusercontent.com/marcusbandit/showroom/v1.8.0/examples/floating-tab-bar/Four-tabs.kt)",
+            bar.reference(bar.specimens.first(), "1.8.0"),
+        )
+        val button = Catalog.byId.getValue("button")
+        assertTrue(button.reference(button.specimens.first(), "1.8.0").startsWith("Showroom\u2019s Button (https://"))
     }
 
     @Test

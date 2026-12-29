@@ -22,5 +22,5 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests and the release build
         run: ./gradlew --console=plain :app:testDebugUnitTest :app:assembleRelease
-      - name: The code the examples hand out compiles
+      - name: The examples for agents compile
         run: ./gradlew --console=plain :app:compileDebugKotlin -Pexamples

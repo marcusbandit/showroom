@@ -89,6 +89,7 @@ import com.marcusrosado.showroom.ui.LocalNavBar
 import com.marcusrosado.showroom.ui.MiniScreen
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Stack
+import com.marcusrosado.showroom.ui.keepsTouch
 import com.marcusrosado.showroom.ui.Sym
 import com.marcusrosado.showroom.ui.Tag
 import com.marcusrosado.showroom.ui.quietClick
@@ -452,6 +453,7 @@ private fun BezierLab() {
             Modifier.fillMaxWidth().height(300.dp).pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    down.consume()
                     val side = 220.dp.toPx()
                     val left = (size.width - side) / 2
                     val low = (size.height + side) / 2
@@ -602,7 +604,7 @@ private fun ThrownCard() {
                 shadowElevation = (3f + lift * 14f).dp.toPx()
                 shape = RoundedCornerShape(28.dp)
                 clip = true
-            }.size(card.width, card.height).pointerInput(stops) {
+            }.size(card.width, card.height).keepsTouch().pointerInput(stops) {
                 val speed = VelocityTracker()
                 var at = Offset.Zero
                 fun land(v: Velocity) {
@@ -761,7 +763,7 @@ private fun CardStack() {
                             shape = RoundedCornerShape(32.dp)
                             clip = true
                         }
-                        .pointerInput(depth == 0) {
+                        .keepsTouch().pointerInput(depth == 0) {
                             if (depth != 0) return@pointerInput
                             val speed = VelocityTracker()
                             var at = 0f
@@ -1667,7 +1669,7 @@ private fun LivingList() {
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         Box(
-                            Modifier.size(48.dp).pointerInput(person) {
+                            Modifier.size(48.dp).keepsTouch().pointerInput(person) {
                                 detectDragGestures(
                                     onDragStart = {
                                         landing?.cancel()

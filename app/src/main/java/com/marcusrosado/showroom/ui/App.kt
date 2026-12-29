@@ -127,8 +127,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
     var look by rememberSaveable { mutableStateOf(Look.Gallery) }
     var coloring by rememberSaveable { mutableStateOf(false) }
     var about by rememberSaveable { mutableStateOf(false) }
-    // The page and the number of the example whose code is open.
-    var coded by rememberSaveable { mutableStateOf<Pair<String, Int>?>(null) }
+    val copy = rememberCopy(updates.version)
     val offer by updates.offer.collectAsStateWithLifecycle()
     val picks = rememberSaveable(saver = PicksSaver) { mutableStateMapOf() }
     // A page left open in a tab that an update took away has nothing to go back to.
@@ -251,7 +250,7 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
                             visit = visit.takeIf { element == shown },
                             onColors = { coloring = true },
                             onPick = { pick(Pick(it)) },
-                            onCode = { coded = element.id to it.index },
+                            onCopy = { copy(element, it) },
                         )
                     }
                 }
@@ -260,15 +259,10 @@ private fun Rooms(colors: ColorStore, updates: Updates, wanted: String?, onOpene
     )
 
     if (coloring) ColorSheet(colors, plan.seam, onDismiss = { coloring = false })
-    coded?.let { (id, index) ->
-        val element = Catalog.byId[id]
-        val specimen = element?.specimens?.firstOrNull { it.index == index }
-        if (specimen != null) CodeSheet(element, specimen, plan.seam, onDismiss = { coded = null })
-    }
     if (about) About(updates, plan.seam, onDismiss = { about = false })
 
     // A sheet has a window of its own, over the page an update opens.
-    LaunchedEffect(offer?.release) { if (offer != null) { coloring = false; about = false; coded = null } }
+    LaunchedEffect(offer?.release) { if (offer != null) { coloring = false; about = false } }
     // Skipping empties the offer at once, and the page still has to draw itself on its way out.
     var last by remember { mutableStateOf(offer) }
     if (offer != null) last = offer

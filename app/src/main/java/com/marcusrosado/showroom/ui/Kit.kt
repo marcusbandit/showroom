@@ -3,6 +3,8 @@ package com.marcusrosado.showroom.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -115,6 +117,9 @@ fun BackButton(modifier: Modifier = Modifier) {
 /** A tap that shows no ripple, for pictures and shapes that answer with their own motion. */
 @Composable
 fun Modifier.quietClick(onClick: () -> Unit) = clickable(interactionSource = null, indication = null, onClick = onClick)
+
+/** Keeps a finger that rests before it drags from being a hold on what is around this. */
+fun Modifier.keepsTouch() = pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
 
 /** Shows [content] but gives every touch to whatever is around it. For live previews that sit in something tappable. */
 @Composable
