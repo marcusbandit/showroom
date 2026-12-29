@@ -1,4 +1,5 @@
 // AppBarRow, from the App bar row page of Showroom: https://github.com/marcusbandit/showroom
+// Written for androidx.compose.material3:material3:1.6.0-alpha03.
 // The icons are Material Symbols, as vector drawables in app/src/main/res/drawable there.
 
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -8,6 +9,8 @@ package examples.appbarrow.appbarrow
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -57,7 +61,7 @@ fun AppBarRowExample() {
                     AppBarRow(Modifier.padding(8.dp)) { styles(styles) }
                 }
                 Box(
-                    Modifier.size(48.dp, 64.dp).draggable(
+                    Modifier.size(48.dp, 64.dp).keepsTouch().draggable(
                         rememberDraggableState { by -> width = (width + with(density) { by.toDp() }).coerceIn(112.dp, most) },
                         Orientation.Horizontal, interactionSource = touch,
                     ),
@@ -107,6 +111,8 @@ fun Sym(
     description: String? = null,
     tint: Color = LocalContentColor.current,
 ) = Icon(painterResource(id), description, modifier, tint)
+
+fun Modifier.keepsTouch() = pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
 
 private val Styles = listOf(
     R.drawable.sym_format_bold to "Bold", R.drawable.sym_format_italic to "Italic", R.drawable.sym_format_underlined to "Underline",

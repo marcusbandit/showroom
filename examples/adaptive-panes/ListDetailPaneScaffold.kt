@@ -1,4 +1,6 @@
 // ListDetailPaneScaffold, from the Adaptive panes page of Showroom: https://github.com/marcusbandit/showroom
+// Written for androidx.compose.material3:material3:1.6.0-alpha03.
+// Needs adaptive, adaptive-layout and adaptive-navigation of androidx.compose.material3.adaptive, at 1.4.0-alpha03.
 // The icons are Material Symbols, as vector drawables in app/src/main/res/drawable there.
 // PersonPhoto stands for a picture of the app's own.
 

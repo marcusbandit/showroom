@@ -123,6 +123,7 @@ import com.marcusrosado.showroom.ui.MiniScreen
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Stack
 import com.marcusrosado.showroom.ui.Sym
+import com.marcusrosado.showroom.ui.keepsTouch
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -872,7 +873,7 @@ private val BarRows = element(
                         AppBarRow(Modifier.padding(8.dp)) { styles(styles) }
                     }
                     Box(
-                        Modifier.size(48.dp, 64.dp).draggable(
+                        Modifier.size(48.dp, 64.dp).keepsTouch().draggable(
                             rememberDraggableState { by -> width = (width + with(density) { by.toDp() }).coerceIn(112.dp, most) },
                             Orientation.Horizontal, interactionSource = touch,
                         ),
