@@ -1,5 +1,6 @@
 // Secondary, from the Tonal palettes page of Showroom: https://github.com/marcusbandit/showroom
-// Needs the library com.materialkolor:material-kolor.
+// Written for androidx.compose.material3:material3:1.6.0-alpha03.
+// Needs com.materialkolor:material-kolor:5.0.1.
 
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 

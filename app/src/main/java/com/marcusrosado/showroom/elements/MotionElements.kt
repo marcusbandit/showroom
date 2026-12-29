@@ -461,7 +461,6 @@ private fun BezierLab() {
                     fun Offset.px() = Offset(left + x * side, low - y * side)
                     val first = (down.position - a.px()).getDistance() < (down.position - b.px()).getDistance()
                     if (minOf((down.position - a.px()).getDistance(), (down.position - b.px()).getDistance()) > 40.dp.toPx()) return@awaitEachGesture
-                    down.consume()
                     drag(down.id) {
                         val to = it.position.unit().let { p -> Offset(p.x.coerceIn(0f, 1f), p.y.coerceIn(-0.15f, 1.15f)) }
                         if (first) a = to else b = to
@@ -728,7 +727,7 @@ private fun AnchoredCard() {
             PersonPhoto(
                 5,
                 Modifier.graphicsLayer { translationX = at() }.size(height)
-                    .anchoredDraggable(state, Orientation.Horizontal).padding(6.dp).cut(trail),
+                    .keepsTouch().anchoredDraggable(state, Orientation.Horizontal).padding(6.dp).cut(trail),
                 zoom = 0.7f, contentDescription = name(5),
             )
         }

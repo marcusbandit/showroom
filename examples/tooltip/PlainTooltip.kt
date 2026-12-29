@@ -1,4 +1,5 @@
 // PlainTooltip, from the Tooltip page of Showroom: https://github.com/marcusbandit/showroom
+// Written for androidx.compose.material3:material3:1.6.0-alpha03.
 // The icons are Material Symbols, as vector drawables in app/src/main/res/drawable there.
 
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

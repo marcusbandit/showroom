@@ -1,4 +1,5 @@
 // anchoredDraggable, from the Drag and fling page of Showroom: https://github.com/marcusbandit/showroom
+// Written for androidx.compose.material3:material3:1.6.0-alpha03.
 // The icons are Material Symbols, as vector drawables in app/src/main/res/drawable there.
 // PersonPhoto stands for a picture of the app's own.
 
@@ -13,6 +14,8 @@ import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -32,6 +35,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -86,7 +90,7 @@ private fun AnchoredCard() {
             PersonPhoto(
                 5,
                 Modifier.graphicsLayer { translationX = at() }.size(height)
-                    .anchoredDraggable(state, Orientation.Horizontal).padding(6.dp).cut(trail),
+                    .keepsTouch().anchoredDraggable(state, Orientation.Horizontal).padding(6.dp).cut(trail),
                 zoom = 0.7f, contentDescription = name(5),
             )
         }
@@ -187,6 +191,8 @@ private fun Nobody(index: Int, modifier: Modifier, contentDescription: String?) 
         )
     }
 }
+
+fun Modifier.keepsTouch() = pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false).consume() } }
 
 internal fun Modifier.cut(
     trail: ShapeTrail,

@@ -234,7 +234,7 @@ internal fun Stage(specimen: Specimen, modifier: Modifier, glow: () -> Float, on
         ) {
             if (specimen.screen) {
                 // A screen reader has the button above for this.
-                Box(Modifier.fillMaxWidth().height(PreviewHeight).clearAndSetSemantics { }.combinedClickable(onLongClick = onCopy, onClick = open)) {
+                Box(Modifier.fillMaxWidth().height(PreviewHeight).clearAndSetSemantics { }.combinedClickable(onLongClick = onCopy, hapticFeedbackEnabled = false, onClick = open)) {
                     // Bars draw their back arrow only where there is something to go back to.
                     CompositionLocalProvider(LocalBack provides {}, LocalNavBar provides 0.dp) {
                         Deaf(Modifier.fillMaxSize().clipToBounds().consumeWindowInsets(WindowInsets(1000.dp, 1000.dp, 1000.dp, 1000.dp)), specimen.content)
@@ -296,6 +296,7 @@ private fun Extra(
                     if (!specimen.screen) if (open) collapse { toggle(); true } else expand { toggle(); true }
                 }.combinedClickable(
                     onClickLabel = if (specimen.screen) "Open" else null, role = Role.Button, onLongClickLabel = CopyLabel, onLongClick = onCopy,
+                    hapticFeedbackEnabled = false,
                 ) { if (specimen.screen) place[0]?.let(onOpen) else toggle() }
                     .heightIn(min = 56.dp).padding(start = 20.dp, end = 16.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,

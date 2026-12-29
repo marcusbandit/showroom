@@ -1,4 +1,5 @@
 // FontVariation.Setting, from the Flexible type page of Showroom: https://github.com/marcusbandit/showroom
+// Written for androidx.compose.material3:material3:1.6.0-alpha03.
 // The font is Google Sans Flex, in app/src/main/res/font there.
 
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

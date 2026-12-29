@@ -8,9 +8,10 @@ class Part(val name: String, val text: String)
 
 /**
  * Cuts the code of an example out of the source of the app, with all it needs of the app's own, so
- * an agent finds everything in one short file. [files] are the sources by name.
+ * an agent finds everything in one short file. [files] are the sources by name, [versions] what
+ * gradle/libs.versions.toml has.
  */
-class Source(files: Map<String, String>) {
+class Source(files: Map<String, String>, private val versions: Map<String, String>) {
     private val sources = files.map { (name, text) -> SourceFile(name, text) }
     private val sample = sources.first { it.name == "Sample.kt" }
     private val facts = sample.all.first { it.name == "Sample" }.members()
@@ -62,10 +63,14 @@ class Source(files: Map<String, String>) {
         val optIn = if (imports.any { ".adaptive." in it }) OptIn.dropLast(1) + ", ExperimentalMaterial3AdaptiveApi::class)" else OptIn
         val about = buildList {
             add("${specimen.name}, from the ${element.name} page of Showroom: https://github.com/marcusbandit/showroom")
+            add("Written for androidx.compose.material3:material3:${versions.getValue("material3")}.")
+            if (imports.any { "material3.adaptive." in it }) {
+                add("Needs adaptive, adaptive-layout and adaptive-navigation of androidx.compose.material3.adaptive, at ${versions.getValue("adaptive")}.")
+            }
             if ("R.drawable." in all) add("The icons are Material Symbols, as vector drawables in app/src/main/res/drawable there.")
             if ("R.font." in all) add("The font is Google Sans Flex, in app/src/main/res/font there.")
             if (parts.any { it.name == "PersonPhoto" }) add("PersonPhoto stands for a picture of the app's own.")
-            if (imports.any { "com.materialkolor" in it }) add("Needs the library com.materialkolor:material-kolor.")
+            if (imports.any { "com.materialkolor" in it }) add("Needs com.materialkolor:material-kolor:${versions.getValue("materialKolor")}.")
         }.joinToString("\n") { "// $it" }
         val home = element.file(specimen).removeSuffix(".kt").split('/').joinToString(".") { p -> p.lowercase().filter { it.isLetterOrDigit() } }
         return Code(body, parts, "$about\n\n$optIn\n\npackage $home\n\n${imports.joinToString("\n")}\n\n$all\n")
@@ -87,7 +92,7 @@ class Source(files: Map<String, String>) {
     /** Everything of the app's own that [code] calls, as seen from the file [from]. */
     private fun uses(code: String, from: SourceFile): List<Declaration> = Word.findAll(code).flatMap { word ->
         val name = word.value
-        val known = from.named[name] ?: sources.firstNotNullOfOrNull { s -> s.named[name]?.filterNot { it.private }?.takeIf { it.isNotEmpty() } }
+        val known = from.named[name] ?: if (name in from.foreign) null else sources.firstNotNullOfOrNull { s -> s.named[name]?.filterNot { it.private }?.takeIf { it.isNotEmpty() } }
         known.orEmpty().filter { it.name != "Sample" && it.isUsedAt(code, word.range) }
     }.distinct().toList()
 
@@ -181,6 +186,9 @@ private class SourceFile(val name: String, private val text: String) {
     private val code = text.codeOnly()
 
     val imports: List<String> = text.lineSequence().filter { it.startsWith("import ") }.toList()
+
+    /** The names it takes from elsewhere, which are not the app's even where the app has one of its own. */
+    val foreign: Set<String> = imports.filterNot { "com.marcusrosado" in it }.mapTo(HashSet()) { it.substringAfterLast(' ').substringAfterLast('.') }
 
     val all: List<Declaration> = declarations()
 

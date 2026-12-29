@@ -12,6 +12,7 @@ class SourceTest {
     private val source = Source(
         (home.resolve("elements").listFiles()!!.toList() + listOf("Sample.kt", "ui/Kit.kt", "ui/PersonPhoto.kt", "ui/Theme.kt").map(home::resolve))
             .associate { it.name to it.readText() },
+        Regex("""(?m)^(\w+) = "([^"]+)"$""").findAll(File("../gradle/libs.versions.toml").readText()).associate { it.groupValues[1] to it.groupValues[2] },
     )
     private val all = Catalog.sections.flatMap { it.elements }.flatMap { e -> e.specimens.map { e to it } }
 
@@ -67,6 +68,12 @@ class SourceTest {
     @Test
     fun `a value shared by the examples of a page comes along`() {
         assertTrue(code("Segmented button", "SingleChoiceSegmentedButtonRow").body.startsWith("val padding = PaddingValues("))
+    }
+
+    @Test
+    fun `a name from a library is not the one the app has`() {
+        assertFalse("Role" in code("Checkbox", "Checkbox").parts.map { it.name })
+        assertTrue(code("Adaptive panes", "ListDetailPaneScaffold").file.lines().any { it.startsWith("// Needs adaptive, ") })
     }
 
     @Test

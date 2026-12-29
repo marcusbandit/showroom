@@ -62,7 +62,8 @@ if (providers.gradleProperty("examples").isPresent) {
     android.sourceSets.getByName("debug").kotlin.directories.add("../examples")
 }
 tasks.withType<Test>().configureEach {
-    inputs.dir(rootProject.layout.projectDirectory.dir("examples")).withPathSensitivity(PathSensitivity.RELATIVE)
+    // SourceTest reads all of these, down to the comments.
+    inputs.files(rootProject.files("examples", "app/src/main/java", "gradle/libs.versions.toml")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 dependencies {
