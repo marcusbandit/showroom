@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
@@ -31,6 +32,7 @@ fun Overlay(
     onClosed: () -> Unit,
     /** There from the first frame, with nothing behind it to go back to. */
     first: Boolean = false,
+    color: Color = MaterialTheme.colorScheme.surface,
     content: @Composable () -> Unit,
 ) {
     val shown = remember { Animatable(if (first) 1f else 0f) }
@@ -60,7 +62,7 @@ fun Overlay(
     CompositionLocalProvider(LocalBack provides { closing = true }) {
         Surface(
             Modifier.fillMaxSize().graphicsLayer { growFrom(origin, shown.value, drift) },
-            color = MaterialTheme.colorScheme.surface,
+            color = color,
             content = content,
         )
     }

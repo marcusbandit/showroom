@@ -25,16 +25,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -141,7 +144,10 @@ fun Intro(
         show = {
             HorizontalPager(pages, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { p ->
                 when (p) {
-                    Welcome -> Wall()
+                    Welcome -> Box {
+                        Wall()
+                        BarShade()
+                    }
                     Hold -> Try(onCopy)
                     else -> Faces()
                 }
@@ -230,6 +236,7 @@ private fun PhotoWords(people: People, allowed: Boolean) {
 
 private val WallTiles = listOf(
     "carousel", "fab", "wavy-progress", "switch", "shape-morph", "split-button", "loading-indicator", "slider", "button-group", "floating-toolbar",
+    "material-shapes", "navigation-bar", "chip", "time-picker",
 )
 
 /** Tiles from all over the app, running past both edges. */
@@ -249,7 +256,7 @@ private fun Wall() {
             tiles.forEachIndexed { i, element ->
                 val own = remember(i) { derivedStateOf { (beat.intValue + i * 2) / 5 } }
                 val scope = remember(own) { TileScope(own) }
-                Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, border = MaterialTheme.colorScheme.edge) {
                     Deaf(Modifier.fillMaxSize().consumeWindowInsets(WindowInsets(1000.dp, 1000.dp, 1000.dp, 1000.dp))) { element.tile(scope) }
                 }
             }
@@ -281,7 +288,7 @@ private fun Try(onCopy: (Element, Specimen) -> Unit) {
     var held by rememberSaveable { mutableStateOf(false) }
     val motion = MaterialTheme.motionScheme
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        Modifier.fillMaxSize().windowInsetsPadding(PictureInsets).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         Arrangement.spacedBy(24.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
         Stage(specimen, Modifier.widthIn(max = 480.dp), { 0f }, {}) { held = true; onCopy(element, specimen) }
@@ -315,7 +322,7 @@ private val FaceShapes = listOf(
 private fun Faces() = Crossfade(LocalPeople.current.isNotEmpty(), Modifier.fillMaxSize(), label = "faces") {
     key(it) {
         Layout(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(PictureInsets).padding(24.dp),
             content = { FaceShapes.forEachIndexed { i, shape -> PersonPhoto(i, Modifier.aspectRatio(1f).clip(shape.toShape()), zoom = 0.7f) } },
         ) { measurables, constraints ->
             val gap = 12.dp.roundToPx()
@@ -334,6 +341,9 @@ private fun Faces() = Crossfade(LocalPeople.current.isNotEmpty(), Modifier.fillM
         }
     }
 }
+
+/** What the picture itself runs under, and what is to be touched or looked at in it does not. */
+private val PictureInsets @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)
 
 /**
  * The same four parts at every size and bend. Upright the picture stands over the words. On a wide
@@ -366,12 +376,13 @@ private fun IntroLayout(
             // Upright, the picture always keeps a good third.
             val room = if (beside || lying != null) bottom - from - a.height else (bottom - top) * 2 / 3 - a.height
             val s = sayPart.first().measure(words(room))
-            val x = if (beside) seam?.bounds?.right ?: (w / 2) else left
-            val under = if (beside) bottom else lying?.top ?: (bottom - a.height - s.height)
-            val p = showPart.first().measure(Constraints.fixed((right - x).coerceAtLeast(0), (under - top).coerceAtLeast(0)))
+            val x = if (beside) seam?.bounds?.right ?: (w / 2) else 0
+            // To the edges of the window, under the clock too.
+            val under = if (beside) h else lying?.top ?: (bottom - a.height - s.height)
+            val p = showPart.first().measure(Constraints.fixed((w - x).coerceAtLeast(0), under.coerceAtLeast(0)))
             val o = outPart.first().measure(Constraints())
             layout(w, h) {
-                p.place(x, top)
+                p.place(x, 0)
                 s.place(left, if (beside) (bottom - a.height - s.height + from) / 2 else if (lying != null) from else bottom - a.height - s.height)
                 a.place(left, bottom - a.height)
                 o.place(right - o.width, top)

@@ -264,7 +264,7 @@ private fun Rooms(
     )
     introduced?.let { start ->
         val opening = remember { first && !intro.seen }
-        Overlay(origin = null, onClosed = { introduced = null }, first = opening) {
+        Overlay(origin = null, onClosed = { introduced = null }, first = opening, color = MaterialTheme.colorScheme.page) {
             Intro(people, plan.seam, start, opening, arrived, onCopy = copy, onDone = intro::done)
         }
     }
