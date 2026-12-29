@@ -29,6 +29,8 @@ class Specimen(
     val ownBar: Boolean = false,
     /** A setting or a rarer form. The page keeps it closed under the others until it is tapped. */
     val extra: Boolean = false,
+    /** Its place among all of the element's, as they were written. */
+    val index: Int,
     val content: @Composable BoxScope.() -> Unit,
 )
 
@@ -79,7 +81,7 @@ class Specimens {
         raised: Boolean = false,
         content: @Composable BoxScope.() -> Unit,
     ) {
-        all += Specimen(name, bleed, raised, also.toList(), content = content)
+        all += Specimen(name, bleed, raised, also.toList(), index = all.size, content = content)
     }
 
     /**
@@ -92,7 +94,7 @@ class Specimens {
         ownBar: Boolean = false,
         content: @Composable BoxScope.() -> Unit,
     ) {
-        all += Specimen(name, bleed = true, raised = false, also = also.toList(), screen = true, ownBar = ownBar, content = content)
+        all += Specimen(name, bleed = true, raised = false, also = also.toList(), screen = true, ownBar = ownBar, index = all.size, content = content)
     }
 
     /** A [specimen] that waits closed until someone wants it: sizes, colour overrides, disabled states. */
@@ -103,7 +105,7 @@ class Specimens {
         raised: Boolean = false,
         content: @Composable BoxScope.() -> Unit,
     ) {
-        all += Specimen(name, bleed, raised, also.toList(), extra = true, content = content)
+        all += Specimen(name, bleed, raised, also.toList(), extra = true, index = all.size, content = content)
     }
 
     /** A [screen] the page only names. A tap opens it over the whole pane. */
@@ -113,7 +115,7 @@ class Specimens {
         ownBar: Boolean = false,
         content: @Composable BoxScope.() -> Unit,
     ) {
-        all += Specimen(name, bleed = true, raised = false, also = also.toList(), screen = true, ownBar = ownBar, extra = true, content = content)
+        all += Specimen(name, bleed = true, raised = false, also = also.toList(), screen = true, ownBar = ownBar, extra = true, index = all.size, content = content)
     }
 }
 

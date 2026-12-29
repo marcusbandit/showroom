@@ -5,11 +5,15 @@
 Every Material 3 Expressive element for Android, live, in one app. It does nothing useful.
 
 - Controls, layout, motion and style, each in sections, as a gallery of moving tiles or as a list
+- Hold any example for its Compose code, ready to paste
 - Search over every element and every library name on their pages
 - Colours from the wallpaper, a seed, or a photo, with every palette style and contrast
 
 A unit test holds the app to the claim: it fails when a public composable of `material3`, or one of the
 35 `MaterialShapes`, is not shown anywhere.
+
+The code is cut from the source the app is built from, by `data/Source.kt`. `scripts/check-code.sh` compiles what
+every example hands out.
 
 ## Pictures
 
@@ -36,6 +40,7 @@ scripts/emulator.sh       # boot it, headless
 scripts/run.sh            # build, install, launch
 scripts/fold.sh fold      # fold, unfold, state
 scripts/shot.sh name      # screenshot into captures/
+scripts/check-code.sh     # compile the code the examples hand out
 scripts/symbols.sh        # fetch the Material Symbols the code refers to
 ```
 
