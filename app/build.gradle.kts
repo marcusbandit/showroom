@@ -57,34 +57,12 @@ android {
     }
 }
 
-// scripts/check-code.sh compiles what the app hands out as code along with the app itself.
+// The examples written out for agents. They are only compiled to see that they do.
 if (providers.gradleProperty("examples").isPresent) {
-    android.sourceSets.getByName("debug").kotlin.directories.add("build/examples")
+    android.sourceSets.getByName("debug").kotlin.directories.add("../examples")
 }
-
-/** Puts the source of the examples in the app, for data/Source.kt to cut their code out of. */
-abstract class CopySource : DefaultTask() {
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val from: ConfigurableFileCollection
-
-    @get:OutputDirectory
-    abstract val into: DirectoryProperty
-
-    @TaskAction
-    fun copy() {
-        val dir = into.get().asFile.resolve("source")
-        dir.deleteRecursively()
-        from.forEach { it.copyTo(dir.resolve(it.name)) }
-    }
-}
-
-val copySource = tasks.register<CopySource>("copySource") {
-    val home = layout.projectDirectory.dir("src/main/java/com/marcusrosado/showroom")
-    from.from(home.dir("elements").asFileTree, home.files("Sample.kt", "ui/Kit.kt", "ui/PersonPhoto.kt", "ui/Theme.kt"))
-}
-androidComponents {
-    onVariants { it.sources.assets?.addGeneratedSourceDirectory(copySource, CopySource::into) }
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.layout.projectDirectory.dir("examples")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 dependencies {

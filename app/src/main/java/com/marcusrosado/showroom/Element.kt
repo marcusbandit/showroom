@@ -60,6 +60,15 @@ class Element(
     val id: String = name.lowercase().replace(' ', '-')
 }
 
+/** The file with everything [specimen] is made of, for an agent to read. scripts/examples.sh writes them all. */
+fun Element.file(specimen: Specimen): String = "examples/$id/${specimen.name.replace(Regex("[^A-Za-z0-9.]+"), "-")}.kt"
+
+/** Stands for [specimen] in a message such as "Please use ... where the light rail is". */
+fun Element.reference(specimen: Specimen, version: String): String {
+    val what = if (specimen.name == name) "Showroom\u2019s $name" else "the \"${specimen.name}\" example of Showroom\u2019s $name"
+    return "$what (https://raw.githubusercontent.com/marcusbandit/showroom/v$version/${file(specimen)})"
+}
+
 class Section(
     val name: String,
     val tab: Tab,

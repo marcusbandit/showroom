@@ -127,6 +127,7 @@ import com.marcusrosado.showroom.ui.LocalNavBar
 import com.marcusrosado.showroom.ui.MiniScreen
 import com.marcusrosado.showroom.ui.PersonPhoto
 import com.marcusrosado.showroom.ui.Stack
+import com.marcusrosado.showroom.ui.keepsTouch
 import com.marcusrosado.showroom.ui.Sym
 import com.marcusrosado.showroom.ui.Tag
 import com.marcusrosado.showroom.ui.quietClick
@@ -549,7 +550,7 @@ private fun ReorderRow(id: Int, order: MutableList<Int>, onTop: Boolean, onGrab:
                             CustomAccessibilityAction("Move down") { moveTo(order.indexOf(id) + 1); true },
                         )
                     }
-                    .pointerInput(id) {
+                    .keepsTouch().pointerInput(id) {
                         var y = 0f
                         val drag = DragInteraction.Start()
                         fun drop() { held = false; scope.launch { touch.emit(DragInteraction.Stop(drag)) } }

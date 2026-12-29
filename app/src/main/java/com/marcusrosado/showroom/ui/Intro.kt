@@ -12,6 +12,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateBounds
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,6 +22,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -35,6 +38,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -73,7 +77,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marcusrosado.showroom.Catalog
+import com.marcusrosado.showroom.Element
 import com.marcusrosado.showroom.R
+import com.marcusrosado.showroom.Specimen
 import com.marcusrosado.showroom.TileScope
 import com.marcusrosado.showroom.data.People
 import kotlinx.coroutines.CancellationException
@@ -91,9 +97,11 @@ private const val Welcome = 0
 private const val Hold = 1
 const val Photos = 2
 
-/** What the app has, how to get code out of it, and what photos are for before Android asks about them. */
+/** What the app has, how to hand it to an agent, and what photos are for before Android asks about them. */
 @Composable
-fun Intro(people: People, seam: Seam?, start: Int, first: Boolean, arrived: () -> Boolean, onDone: () -> Unit) {
+fun Intro(
+    people: People, seam: Seam?, start: Int, first: Boolean, arrived: () -> Boolean, onCopy: (Element, Specimen) -> Unit, onDone: () -> Unit,
+) {
     val leave = LocalBack.current ?: {}
     val done = { onDone(); leave() }
     val pages = rememberPagerState(start) { 3 }
@@ -134,7 +142,7 @@ fun Intro(people: People, seam: Seam?, start: Int, first: Boolean, arrived: () -
             HorizontalPager(pages, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { p ->
                 when (p) {
                     Welcome -> Wall()
-                    Hold -> Try(seam)
+                    Hold -> Try(onCopy)
                     else -> Faces()
                 }
             }
@@ -147,7 +155,7 @@ fun Intro(people: People, seam: Seam?, start: Int, first: Boolean, arrived: () -
                         Text(
                             when (p) {
                                 Welcome -> "All of Material 3 Expressive"
-                                Hold -> "Hold an example for Compose code"
+                                Hold -> "Hold an example for your agent"
                                 else -> "Show people from your photos"
                             },
                             style = MaterialTheme.typography.headlineLargeEmphasized,
@@ -265,16 +273,37 @@ private fun Wall() {
     }
 }
 
-/** A real example, that opens its real code. */
+/** A real example, and the message it ends up in once it is held. */
 @Composable
-private fun Try(seam: Seam?) {
+private fun Try(onCopy: (Element, Specimen) -> Unit) {
     val element = Catalog.byId.getValue("button")
     val specimen = element.specimens.first()
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), Alignment.Center) {
-        Stage(specimen, Modifier.widthIn(max = 480.dp), { 0f }, {}) { open = true }
+    var held by rememberSaveable { mutableStateOf(false) }
+    val motion = MaterialTheme.motionScheme
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        Arrangement.spacedBy(24.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+    ) {
+        Stage(specimen, Modifier.widthIn(max = 480.dp), { 0f }, {}) { held = true; onCopy(element, specimen) }
+        Surface(
+            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(start = 40.dp), RoundedCornerShape(28.dp, 28.dp, 6.dp, 28.dp),
+            MaterialTheme.colorScheme.primaryContainer,
+        ) {
+            FlowRow(Modifier.padding(20.dp, 16.dp), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text("Please use")
+                val fill by animateColorAsState(
+                    if (held) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f),
+                    motion.defaultEffectsSpec(), label = "fill",
+                )
+                Surface(shape = CircleShape, color = fill, contentColor = MaterialTheme.colorScheme.onPrimary) {
+                    Box(Modifier.animateContentSize(motion.defaultSpatialSpec()).heightIn(min = 32.dp).widthIn(min = 56.dp).padding(horizontal = 12.dp), Alignment.Center) {
+                        if (held) Text("Showroom\u2019s ${element.name}", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                "where the old button is".split(' ').forEach { Text(it) }
+            }
+        }
     }
-    if (open) CodeSheet(element, specimen, seam) { open = false }
 }
 
 private val FaceShapes = listOf(

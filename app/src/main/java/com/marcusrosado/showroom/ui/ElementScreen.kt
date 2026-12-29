@@ -89,7 +89,7 @@ private val PreviewHeight = 340.dp
  * its way out.
  */
 @Composable
-fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () -> Unit, onPick: (Element) -> Unit, onCode: (Specimen) -> Unit) {
+fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () -> Unit, onPick: (Element) -> Unit, onCopy: (Specimen) -> Unit) {
     val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val list = rememberLazyListState()
     val glow = remember { Animatable(0f) }
@@ -172,11 +172,11 @@ fun ElementScreen(element: Element, focus: String?, visit: Int?, onColors: () ->
                         opened = i
                     }
                     if (!specimen.extra) {
-                        Stage(specimen, Modifier.padding(bottom = 20.dp), glowing, open) { onCode(specimen) }
+                        Stage(specimen, Modifier.padding(bottom = 20.dp), glowing, open) { onCopy(specimen) }
                     } else {
                         Extra(
                             specimen, i in extras, first = i == first, last = i == element.specimens.lastIndex, glowing,
-                            onToggle = { extras = if (i in extras) extras - i else extras + i }, onOpen = open, onCode = { onCode(specimen) },
+                            onToggle = { extras = if (i in extras) extras - i else extras + i }, onOpen = open, onCopy = { onCopy(specimen) },
                         )
                     }
                 }
@@ -204,17 +204,17 @@ private fun Opened(specimen: Specimen, origin: Rect?, onClosed: () -> Unit) = Ov
 }
 
 @Composable
-internal fun Stage(specimen: Specimen, modifier: Modifier, glow: () -> Float, onOpen: (LayoutCoordinates) -> Unit, onCode: () -> Unit) {
+internal fun Stage(specimen: Specimen, modifier: Modifier, glow: () -> Float, onOpen: (LayoutCoordinates) -> Unit, onCopy: () -> Unit) {
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val open = { place[0]?.let(onOpen); Unit }
-    Column(modifier.widthIn(max = 720.dp).fillMaxWidth().holdForCode(onCode)) {
+    Column(modifier.widthIn(max = 720.dp).fillMaxWidth().holdToCopy(onCopy)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, bottom = if (specimen.screen) 4.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 specimen.name,
-                Modifier.weight(1f).semantics { onLongClick(ShowCode) { onCode(); true } },
+                Modifier.weight(1f).semantics { onLongClick(CopyLabel) { onCopy(); true } },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.titleSmall,
             )
@@ -234,7 +234,7 @@ internal fun Stage(specimen: Specimen, modifier: Modifier, glow: () -> Float, on
         ) {
             if (specimen.screen) {
                 // A screen reader has the button above for this.
-                Box(Modifier.fillMaxWidth().height(PreviewHeight).clearAndSetSemantics { }.combinedClickable(onLongClick = onCode, onClick = open)) {
+                Box(Modifier.fillMaxWidth().height(PreviewHeight).clearAndSetSemantics { }.combinedClickable(onLongClick = onCopy, onClick = open)) {
                     // Bars draw their back arrow only where there is something to go back to.
                     CompositionLocalProvider(LocalBack provides {}, LocalNavBar provides 0.dp) {
                         Deaf(Modifier.fillMaxSize().clipToBounds().consumeWindowInsets(WindowInsets(1000.dp, 1000.dp, 1000.dp, 1000.dp)), specimen.content)
@@ -257,7 +257,7 @@ private fun Example(specimen: Specimen) = Box(
 @Composable
 private fun Extra(
     specimen: Specimen, open: Boolean, first: Boolean, last: Boolean, glow: () -> Float,
-    onToggle: () -> Unit, onOpen: (LayoutCoordinates) -> Unit, onCode: () -> Unit,
+    onToggle: () -> Unit, onOpen: (LayoutCoordinates) -> Unit, onCopy: () -> Unit,
 ) {
     val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val scope = rememberCoroutineScope()
@@ -286,7 +286,7 @@ private fun Extra(
     val color by animateColorAsState(if (open && specimen.raised) colors.surfaceContainerHigh else colors.surface, motion.defaultEffectsSpec(), label = "color")
     val g = glow()
     Surface(
-        Modifier.bringIntoViewRequester(view).padding(bottom = 3.dp).widthIn(max = 720.dp).fillMaxWidth().holdForCode(onCode).onGloballyPositioned { place[0] = it }
+        Modifier.bringIntoViewRequester(view).padding(bottom = 3.dp).widthIn(max = 720.dp).fillMaxWidth().holdToCopy(onCopy).onGloballyPositioned { place[0] = it }
             .then(if (g > 0f) Modifier.border(3.dp, colors.primary.copy(alpha = g), shape) else Modifier),
         shape = shape, color = color, border = colors.edge,
     ) {
@@ -295,7 +295,7 @@ private fun Extra(
                 Modifier.fillMaxWidth().semantics {
                     if (!specimen.screen) if (open) collapse { toggle(); true } else expand { toggle(); true }
                 }.combinedClickable(
-                    onClickLabel = if (specimen.screen) "Open" else null, role = Role.Button, onLongClickLabel = ShowCode, onLongClick = onCode,
+                    onClickLabel = if (specimen.screen) "Open" else null, role = Role.Button, onLongClickLabel = CopyLabel, onLongClick = onCopy,
                 ) { if (specimen.screen) place[0]?.let(onOpen) else toggle() }
                     .heightIn(min = 56.dp).padding(start = 20.dp, end = 16.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
