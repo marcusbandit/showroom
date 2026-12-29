@@ -20,6 +20,7 @@ import com.marcusrosado.showroom.data.ColorStore
 import com.marcusrosado.showroom.data.People
 import com.marcusrosado.showroom.data.Updates
 import com.marcusrosado.showroom.ui.App
+import com.marcusrosado.showroom.ui.IntroStore
 import java.time.Duration
 import java.time.Instant
 
@@ -27,6 +28,7 @@ class ShowroomApp : Application() {
     val colors by lazy { ColorStore(this) }
     val people by lazy { People(this) }
     val updates by lazy { Updates(this) }
+    val intro by lazy { IntroStore(this) }
 }
 
 class MainActivity : ComponentActivity() {
@@ -42,7 +44,7 @@ class MainActivity : ComponentActivity() {
         splashScreen.setOnExitAnimationListener(::leaveSplash)
         val app = application as ShowroomApp
         if (savedInstanceState == null) wanted = intent.getStringExtra("open")
-        setContent { App(app.colors, app.people, app.updates, wanted, { arrived }) { wanted = null } }
+        setContent { App(app.colors, app.people, app.updates, app.intro, wanted, { arrived }) { wanted = null } }
     }
 
     /** Lets the logo finish what it began, however soon the app is ready, and then fades to the app. */
@@ -61,9 +63,13 @@ class MainActivity : ComponentActivity() {
                 // That surface shows only the middle two thirds of the drawing, without its margin.
                 val size = if (icon is SurfaceView) icon.width * 3 / 2 else icon.width
                 splash.addView(done, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
-                splash.postOnAnimation { icon.visibility = View.INVISIBLE }
+                // The two reach the screen apart, so the surface stays until the picture under it is there.
+                splash.viewTreeObserver.registerFrameCommitCallback {
+                    splash.postOnAnimation { splash.postOnAnimation { icon.visibility = View.INVISIBLE } }
+                }
+                splash.invalidate()
             }
-            splash.animate().alpha(0f).setStartDelay(50).setDuration(180).withEndAction { splash.remove(); arrived = true }
+            splash.animate().alpha(0f).setStartDelay(100).setDuration(180).withEndAction { splash.remove(); arrived = true }
         }, left)
     }
 

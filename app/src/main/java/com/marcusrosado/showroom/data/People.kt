@@ -41,6 +41,11 @@ class People(private val context: Context) {
 
     val shots: StateFlow<List<Shot>> = state.asStateFlow()
 
+    private val busy = MutableStateFlow(false)
+
+    /** Still going through the gallery. */
+    val looking: StateFlow<Boolean> = busy.asStateFlow()
+
     val allowed: Boolean
         get() = Permissions.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
@@ -51,6 +56,7 @@ class People(private val context: Context) {
             state.value = emptyList()
             return
         }
+        busy.value = true
         job = scope.launch {
             val known = readCache()
             val pictures = newestPictures()
@@ -58,7 +64,7 @@ class People(private val context: Context) {
             // Yesterday's answer shows at once, without the pictures deleted since.
             state.value = known.values.filterNotNull().filter { it.id in ids }.spread()
             scan(pictures, known)
-        }
+        }.apply { invokeOnCompletion { busy.value = false } }
     }
 
     private class Picture(val id: Long, val takenAt: Long)
