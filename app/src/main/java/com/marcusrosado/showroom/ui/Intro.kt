@@ -250,7 +250,7 @@ private fun PhotoWords(people: People, allowed: Boolean) {
 
 private val WallTiles = listOf(
     "carousel", "fab", "wavy-progress", "switch", "shape-morph", "split-button", "loading-indicator", "slider", "button-group", "floating-toolbar",
-    "material-shapes", "navigation-bar", "chip", "time-picker",
+    "material-shapes", "checkbox", "chip", "time-picker",
 )
 
 private val WallTile = 140.dp
